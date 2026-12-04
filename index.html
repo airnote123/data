@@ -185,6 +185,46 @@
       return (EMBEDDED_MASTER_KEY.value || "").trim();
     }
 
+    // 追加リストの描画と件数・バイト数更新
+    function renderStaged() {
+      const listEl = document.getElementById("stagedList");
+      const sumEl = document.getElementById("stagedSummary");
+      const totalBytes = stagedItems.reduce((sum, item) => sum + item.bytes.length, 0);
+      sumEl.textContent = `${stagedItems.length}件 / ${totalBytes.toLocaleString()} bytes`;
+
+      if (stagedItems.length === 0) {
+        listEl.innerHTML = `<div class="text-xs text-stone-500 bg-stone-100/70 border border-dashed border-stone-300 rounded-xl px-4 py-3">アイテムはまだ追加されていません。</div>`;
+        return;
+      }
+
+      listEl.innerHTML = stagedItems.map((it, idx) => `
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-stone-100 border border-stone-200 rounded-xl px-3.5 py-2.5 text-sm">
+          <div class="min-w-0 truncate">
+            <span class="inline-block px-2 py-0.5 rounded text-xs font-bold bg-sky-100 text-sky-800 mr-2 mono-font">${escapeHtml(it.tag)}</span>
+            <span class="font-semibold text-stone-900">${escapeHtml(it.name)}</span>
+            <span class="text-xs text-stone-500 ml-1">(${it.bytes.length.toLocaleString()} bytes)</span>
+          </div>
+          <button type="button" onclick="removeStagedItem(${idx})" class="px-3 py-1 rounded-lg bg-stone-200 hover:bg-rose-100 text-stone-700 hover:text-rose-700 text-xs font-semibold transition">
+            削除
+          </button>
+        </div>
+      `).join("");
+    }
+
+    function removeStagedItem(idx) {
+      if (idx < 0 || idx >= stagedItems.length) return;
+      const removed = stagedItems[idx];
+      stagedItems.splice(idx, 1);
+      renderStaged();
+      showToast(`「${removed.name}」を削除しました。`);
+    }
+
+    function clearStaged() {
+      stagedItems = [];
+      renderStaged();
+      showToast("追加リストをクリアしました。");
+    }
+
     // テキストアイテム追加
     function addTextItem() {
       const titleEl = document.getElementById("textTitle");
@@ -209,8 +249,11 @@
 
     // 複数ファイル追加
     async function addFiles(fileList) {
-      if (!fileList || fileList.length === 0) return;
-      for (const file of fileList) {
+      const files = Array.from(fileList || []);
+      if (files.length === 0) return;
+      let addedCount = 0;
+      for (const file of files) {
+        if (!file) continue;
         const buf = await file.arrayBuffer();
         const bytes = new Uint8Array(buf);
         let tag = "BINR";
@@ -224,104 +267,99 @@
           mime: file.type || "application/octet-stream",
           bytes
         });
+        addedCount += 1;
       }
-      document.getElementById("fileInput").value = "";
-      renderStaged();
-      showToast(`${fileList.length}件のファイルを追加しました。`);
-    }
-
-    function removeStaged(idx) {
-      stagedItems.splice(idx, 1);
-      renderStaged();
-    }
-
-    function clearStaged() {
-      stagedItems = [];
-      renderStaged();
-    }
-
-    function renderStaged() {
-      const listEl = document.getElementById("stagedList");
-      const sumEl = document.getElementById("stagedSummary");
-      const totalBytes = stagedItems.reduce((acc, it) => acc + it.bytes.length, 0);
-      sumEl.textContent = `${stagedItems.length}件 / ${totalBytes.toLocaleString()} bytes（無圧縮）`;
-
-      if (stagedItems.length === 0) {
-        listEl.innerHTML = `<div class="text-xs text-stone-500 py-2">まだアイテムが追加されていません。</div>`;
-        return;
+      const inputEl = document.getElementById("fileInput");
+      if (inputEl) inputEl.value = "";
+      if (addedCount > 0) {
+        renderStaged();
+        showToast(`${addedCount}件のファイルを追加しました。`);
       }
-
-      listEl.innerHTML = stagedItems.map((it, i) => `
-        <div class="flex items-center justify-between gap-3 bg-stone-100 border border-stone-200 rounded-xl px-3.5 py-2.5 text-sm">
-          <div class="min-w-0 truncate">
-            <span class="inline-block px-2 py-0.5 rounded text-xs font-bold bg-sky-100 text-sky-800 mr-2 mono-font">${escapeHtml(it.tag)}</span>
-            <span class="font-semibold text-stone-900">${escapeHtml(it.name)}</span>
-            <span class="text-xs text-stone-500 ml-1">(${it.bytes.length.toLocaleString()} bytes)</span>
-          </div>
-          <button type="button" onclick="removeStaged(${i})" class="shrink-0 px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-semibold transition">
-            削除
-          </button>
-        </div>
-      `).join("");
     }
 
-    // 複数アイテムを無圧縮ペイロードへシリアライズ
+    // アイテム配列を無圧縮ペイロードバイナリへ変換
     function packItemsToPayload(items) {
-      let total = 4;
-      const encoded = items.map(it => {
-        const tagBytes = enc.encode(it.tag.padEnd(4, " ").slice(0, 4));
-        const nameBytes = enc.encode(it.name);
-        const mimeBytes = enc.encode(it.mime);
-        total += 4 + 2 + nameBytes.length + 2 + mimeBytes.length + 4 + it.bytes.length;
-        return { tagBytes, nameBytes, mimeBytes, dataBytes: it.bytes };
+      let totalSize = 4; // アイテム数(Uint32)
+      const encodedItems = items.map(it => {
+        const tagBytes = enc.encode(String(it.tag || "BINR").padEnd(4, " ").slice(0, 4));
+        const nameBytes = enc.encode(String(it.name || "item"));
+        const mimeBytes = enc.encode(String(it.mime || "application/octet-stream"));
+        const dataBytes = it.bytes instanceof Uint8Array ? it.bytes : new Uint8Array(it.bytes);
+        totalSize += 4 + 2 + nameBytes.length + 2 + mimeBytes.length + 4 + dataBytes.length;
+        return { tagBytes, nameBytes, mimeBytes, dataBytes };
       });
 
-      const out = new Uint8Array(total);
+      const out = new Uint8Array(totalSize);
       const view = new DataView(out.buffer);
       let pos = 0;
 
-      view.setUint32(pos, items.length, false);
+      view.setUint32(pos, encodedItems.length, false);
       pos += 4;
 
-      for (const e of encoded) {
-        out.set(e.tagBytes, pos); pos += 4;
-        view.setUint16(pos, e.nameBytes.length, false); pos += 2;
-        out.set(e.nameBytes, pos); pos += e.nameBytes.length;
-        view.setUint16(pos, e.mimeBytes.length, false); pos += 2;
-        out.set(e.mimeBytes, pos); pos += e.mimeBytes.length;
-        view.setUint32(pos, e.dataBytes.length, false); pos += 4;
-        out.set(e.dataBytes, pos); pos += e.dataBytes.length;
+      for (const item of encodedItems) {
+        out.set(item.tagBytes, pos);
+        pos += 4;
+        view.setUint16(pos, item.nameBytes.length, false);
+        pos += 2;
+        out.set(item.nameBytes, pos);
+        pos += item.nameBytes.length;
+        view.setUint16(pos, item.mimeBytes.length, false);
+        pos += 2;
+        out.set(item.mimeBytes, pos);
+        pos += item.mimeBytes.length;
+        view.setUint32(pos, item.dataBytes.length, false);
+        pos += 4;
+        out.set(item.dataBytes, pos);
+        pos += item.dataBytes.length;
       }
+
       return out;
     }
 
-    // ペイロードから複数アイテムを復元
+    // ペイロードバイナリをアイテム配列へ復元
     function unpackPayloadToItems(payloadBytes) {
+      if (!(payloadBytes instanceof Uint8Array) || payloadBytes.byteLength < 4) {
+        throw new Error("ペイロードが短すぎるか破損しています。");
+      }
       const view = new DataView(payloadBytes.buffer, payloadBytes.byteOffset, payloadBytes.byteLength);
       let pos = 0;
-      if (payloadBytes.byteLength < 4) throw new Error("ペイロードが短すぎます。");
       const count = view.getUint32(pos, false);
       pos += 4;
-      const items = [];
 
+      const items = [];
       for (let i = 0; i < count; i++) {
-        if (pos + 4 > payloadBytes.byteLength) throw new Error("アイテムヘッダが破損しています。");
-        const tag = dec.decode(payloadBytes.subarray(pos, pos + 4)).trim(); pos += 4;
-        const nameLen = view.getUint16(pos, false); pos += 2;
-        if (pos + nameLen > payloadBytes.byteLength) throw new Error("ファイル名長が不正です。");
-        const name = dec.decode(payloadBytes.subarray(pos, pos + nameLen)); pos += nameLen;
-        const mimeLen = view.getUint16(pos, false); pos += 2;
-        if (pos + mimeLen > payloadBytes.byteLength) throw new Error("MIME長が不正です。");
-        const mime = dec.decode(payloadBytes.subarray(pos, pos + mimeLen)); pos += mimeLen;
-        const dataLen = view.getUint32(pos, false); pos += 4;
-        if (pos + dataLen > payloadBytes.byteLength) throw new Error("データ長が末尾を超えています。");
-        const bytes = payloadBytes.slice(pos, pos + dataLen); pos += dataLen;
+        if (pos + 4 > payloadBytes.byteLength) throw new Error("アイテムタグの読み込みに失敗しました。");
+        const tag = dec.decode(payloadBytes.subarray(pos, pos + 4)).trim();
+        pos += 4;
+
+        if (pos + 2 > payloadBytes.byteLength) throw new Error("ファイル名長の読み込みに失敗しました。");
+        const nameLen = view.getUint16(pos, false);
+        pos += 2;
+        if (pos + nameLen > payloadBytes.byteLength) throw new Error("ファイル名が破損しています。");
+        const name = dec.decode(payloadBytes.subarray(pos, pos + nameLen));
+        pos += nameLen;
+
+        if (pos + 2 > payloadBytes.byteLength) throw new Error("MIME種別長の読み込みに失敗しました。");
+        const mimeLen = view.getUint16(pos, false);
+        pos += 2;
+        if (pos + mimeLen > payloadBytes.byteLength) throw new Error("MIME種別が破損しています。");
+        const mime = dec.decode(payloadBytes.subarray(pos, pos + mimeLen));
+        pos += mimeLen;
+
+        if (pos + 4 > payloadBytes.byteLength) throw new Error("データ長の読み込みに失敗しました。");
+        const dataLen = view.getUint32(pos, false);
+        pos += 4;
+        if (pos + dataLen > payloadBytes.byteLength) throw new Error("データ本体が末尾を超えています。");
+        const bytes = payloadBytes.slice(pos, pos + dataLen);
+        pos += dataLen;
+
         items.push({ tag, name, mime, bytes });
       }
+
       return items;
     }
 
-    // PBKDF2 でパスワード／マスターキーからラッピング鍵を導出
+    // パスワード／マスターキーから AES-256-GCM 鍵を導出
     async function deriveWrappingKey(secretStr, saltBytes) {
       const keyMaterial = await crypto.subtle.importKey(
         "raw",
@@ -331,7 +369,12 @@
         ["deriveKey"]
       );
       return crypto.subtle.deriveKey(
-        { name: "PBKDF2", salt: saltBytes, iterations: 150000, hash: "SHA-256" },
+        {
+          name: "PBKDF2",
+          salt: saltBytes,
+          iterations: 150000,
+          hash: "SHA-256"
+        },
         keyMaterial,
         { name: "AES-GCM", length: 256 },
         false,
@@ -339,31 +382,31 @@
       );
     }
 
-    // 32Bの本鍵(DEK)を暗号化して76Bスロットに格納
+    // 32バイトの本鍵(DEK)を暗号化して76バイトスロットへ格納 [16B salt][12B iv][48B wrappedDEK]
     async function wrapDekWithSecret(rawDekBytes, secretStr) {
       const slot = new Uint8Array(76);
       if (!secretStr) return slot;
       const salt = crypto.getRandomValues(new Uint8Array(16));
       const iv = crypto.getRandomValues(new Uint8Array(12));
       const wrapKey = await deriveWrappingKey(secretStr, salt);
-      const wrappedBuf = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, wrapKey, rawDekBytes);
+      const encryptedBuf = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, wrapKey, rawDekBytes);
       slot.set(salt, 0);
       slot.set(iv, 16);
-      slot.set(new Uint8Array(wrappedBuf), 28);
+      slot.set(new Uint8Array(encryptedBuf), 28);
       return slot;
     }
 
-    // 76Bスロットから本鍵(DEK)を復号
+    // 76バイトスロットから本鍵(DEK)を復号
     async function unwrapDekFromSlot(slotBytes, secretStr) {
-      if (!secretStr || slotBytes.length !== 76) return null;
+      if (!secretStr || !(slotBytes instanceof Uint8Array) || slotBytes.length !== 76) return null;
       if (slotBytes.every(b => b === 0)) return null;
       const salt = slotBytes.subarray(0, 16);
       const iv = slotBytes.subarray(16, 28);
       const wrapped = slotBytes.subarray(28, 76);
       try {
         const wrapKey = await deriveWrappingKey(secretStr, salt);
-        const rawDekBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, wrapKey, wrapped);
-        return new Uint8Array(rawDekBuf);
+        const decryptedBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, wrapKey, wrapped);
+        return new Uint8Array(decryptedBuf);
       } catch {
         return null;
       }
@@ -427,6 +470,7 @@
         URL.revokeObjectURL(url);
 
         lastLoadedBytes = out;
+        lastLoadedFileName = fileName;
         renderHexDump(out);
 
         const modes = [];
