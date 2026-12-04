@@ -475,7 +475,37 @@
         lastLoadedBytes = out;
         lastLoadedFileName = fileName;
         renderHexDump(out);
-// ... existing code ... -->
+
+        const modeLabel = isEncrypted
+          ? (userPass ? "暗号化（内蔵マスターキー＋個別パスワード）" : "暗号化（内蔵マスターキーのみ）")
+          : "平文";
+        statusEl.textContent = `出力完了: ${fileName}（合計 ${out.length.toLocaleString()} bytes / ${stagedItems.length}件 / ${modeLabel}）`;
+        showToast(`${fileName} を保存しました。`);
+      } catch (e) {
+        statusEl.className = "text-xs sm:text-sm text-rose-600 font-medium";
+        statusEl.textContent = `エラー: ${e.message}`;
+        showToast(e.message, true);
+      }
+    }
+
+    // 独自バイナリファイル選択時の読み込み
+    async function handleBinFile(file) {
+      if (!file) return;
+      try {
+        const buf = await file.arrayBuffer();
+        lastLoadedBytes = new Uint8Array(buf);
+        lastLoadedFileName = file.name;
+        renderHexDump(lastLoadedBytes);
+
+        const statusEl = document.getElementById("unpackStatus");
+        statusEl.className = "text-xs sm:text-sm text-sky-700 font-medium";
+        statusEl.textContent = `ファイル読込完了: ${file.name}（${lastLoadedBytes.length.toLocaleString()} bytes）— 解除キーを入力して「展開／復号」を押してください。`;
+        showToast(`${file.name} を読み込みました。`);
+      } catch (e) {
+        showToast(`ファイル読込エラー: ${e.message}`, true);
+      }
+    }
+
     // 展開済みアイテムを作成リストへ取り込み（既存KPAKへの追記用）
     function loadRestoredToStaged() {
       if (!restoredItems || restoredItems.length === 0) {
