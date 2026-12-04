@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KPAKファイル生成 v3 </title>
+  <title>KPAK v3 マスターキー内蔵パッカー＆ビューア</title>
   <!-- Tailwind CSS の読み込み -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts (Inter & Noto Sans JP) -->
@@ -80,7 +80,7 @@
           <input type="text" id="outFileName" value="archive.kpak" class="w-full bg-stone-100/70 border border-stone-300 rounded-xl px-3.5 py-2.5 text-sm text-stone-900 mono-font focus:outline-none focus:border-sky-600" />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-stone-700 mb-1">個別パスワード（任意：空欄でも暗号化されます）</label>
+          <label class="block text-xs font-semibold text-stone-700 mb-1">個別パスワード（任意：空欄でも内蔵マスターキーで暗号化されます）</label>
           <input type="password" id="encPassword" placeholder="共有相手に教える個別パスワード（任意）" class="w-full bg-stone-100/70 border border-stone-300 rounded-xl px-3.5 py-2.5 text-sm text-stone-900 focus:outline-none focus:border-sky-600" />
         </div>
       </div>
@@ -111,9 +111,9 @@
           <input type="file" id="binInput" onchange="handleBinFile(this.files[0])" class="block w-full text-sm text-stone-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-sky-100 file:text-sky-800 hover:file:bg-sky-200 cursor-pointer" />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-stone-700 mb-1.5">個別パスワード（空欄で自動復号）</label>
+          <label class="block text-xs font-semibold text-stone-700 mb-1.5">解除キー（個別パスワード または 内蔵マスターキーを入力）</label>
           <div class="flex gap-2">
-            <input type="password" id="decPassword" placeholder="個別パスワード（任意）" class="flex-1 bg-stone-100/70 border border-stone-300 rounded-xl px-3.5 py-2 text-sm text-stone-900 focus:outline-none focus:border-sky-600" />
+            <input type="password" id="decPassword" placeholder="パスワードまたはマスターキーを入力" class="flex-1 bg-stone-100/70 border border-stone-300 rounded-xl px-3.5 py-2 text-sm text-stone-900 focus:outline-none focus:border-sky-600" />
             <button type="button" onclick="unpackCurrent()" class="px-4 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-bold text-sm transition">
               展開／復号
             </button>
@@ -448,7 +448,27 @@
       const buf = await file.arrayBuffer();
       lastLoadedBytes = new Uint8Array(buf);
       renderHexDump(lastLoadedBytes);
-      await unpackCurrent();
+
+      const statusEl = document.getElementById("unpackStatus");
+      const listEl = document.getElementById("unpackedItems");
+      const prevEl = document.getElementById("previewArea");
+      const appendBtn = document.getElementById("appendAllBtn");
+      listEl.innerHTML = "";
+      prevEl.innerHTML = "";
+      appendBtn.classList.add("hidden");
+      restoredItems = [];
+
+      // 平文（FLAG_PLAIN）の場合のみ自動展開し、暗号化（FLAG_ENCRYPTED）は必ず入力待ちにする
+      if (lastLoadedBytes.byteLength >= 8 && dec.decode(lastLoadedBytes.subarray(0, 4)) === MAGIC) {
+        const view = new DataView(lastLoadedBytes.buffer, lastLoadedBytes.byteOffset, lastLoadedBytes.byteLength);
+        const flag = view.getUint16(6, false);
+        if (flag === FLAG_PLAIN) {
+          await unpackCurrent();
+          return;
+        }
+      }
+      statusEl.className = "text-xs sm:text-sm text-sky-700 font-medium";
+      statusEl.textContent = "ファイルを読み込みました。個別パスワードまたは内蔵マスターキーを入力して「展開／復号」を押してください。";
     }
 
     // 展開済みアイテムを作成リストへ取り込み（既存KPAKへの追記用）
@@ -470,7 +490,7 @@
       showToast(`既存ファイルの ${restoredItems.length} 件を作成リストへ取り込みました。続けて新しいアイテムを追加できます。`);
     }
 
-    // 読み込み・復号
+    // 読み込み・復号（入力された文字列でのみ解錠を試行し、未入力・自動復号は行わない）
     async function unpackCurrent() {
       const statusEl = document.getElementById("unpackStatus");
       const listEl = document.getElementById("unpackedItems");
@@ -504,32 +524,35 @@
         if (flag === FLAG_ENCRYPTED) {
           if (bytes.byteLength < 12 + 164 + 16) throw new Error("暗号化データが破損しているか短すぎます。");
 
+          const inputSecret = document.getElementById("decPassword").value;
+          if (!inputSecret) {
+            throw new Error("暗号化されています。個別パスワードまたはマスターキーを入力してください。");
+          }
+
           const slotUser = bytes.subarray(12, 88);
           const slotMaster = bytes.subarray(88, 164);
           const dataIv = bytes.subarray(164, 176);
           const cipherBytes = bytes.subarray(176);
 
-          const userPass = document.getElementById("decPassword").value;
           const masterKey = getLockedMasterKey();
-
           let rawDek = null;
 
-          if (userPass) {
-            rawDek = await unwrapDekFromSlot(slotUser, userPass);
-            if (rawDek) unlockedBy = "個別パスワード";
-            if (!rawDek) {
-              rawDek = await unwrapDekFromSlot(slotMaster, userPass);
-              if (rawDek) unlockedBy = "マスターキー（個別欄入力）";
+          // 入力された文字列が個別パスワードかチェック
+          rawDek = await unwrapDekFromSlot(slotUser, inputSecret);
+          if (rawDek) {
+            unlockedBy = "個別パスワード";
+          }
+
+          // 個別パスワードで開かなければ、入力された文字列が内蔵マスターキーと一致するか照合してスロット2を解除
+          if (!rawDek && masterKey && inputSecret === masterKey) {
+            rawDek = await unwrapDekFromSlot(slotMaster, masterKey);
+            if (rawDek) {
+              unlockedBy = "内蔵マスターキー";
             }
           }
 
-          if (!rawDek && masterKey) {
-            rawDek = await unwrapDekFromSlot(slotMaster, masterKey);
-            if (rawDek) unlockedBy = "内蔵マスターキー";
-          }
-
           if (!rawDek) {
-            throw new Error("復号できませんでした。パスワードが一致しません。");
+            throw new Error("復号できませんでした。入力されたパスワードまたはマスターキーが一致しません。");
           }
 
           const dekKey = await crypto.subtle.importKey("raw", rawDek, { name: "AES-GCM" }, false, ["decrypt"]);
