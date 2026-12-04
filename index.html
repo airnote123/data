@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KPAK 独自バイナリ パッカー＆暗号ラボ</title>
+  <title>KPAK マルチコンテナ（無圧縮・複数対応）</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -25,17 +25,18 @@
       line-height: 1.6;
       padding: 16px;
     }
-    .wrap { max-width: 960px; margin: 0 auto; display: grid; gap: 16px; }
-    h1 { margin: 0; font-size: 1.35rem; }
+    .wrap { max-width: 980px; margin: 0 auto; display: grid; gap: 16px; }
+    h1 { margin: 0; font-size: 1.3rem; }
     h2 { margin: 0 0 10px; font-size: 1.05rem; color: var(--accent); }
-    .sub { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+    .sub { color: var(--muted); font-size: 0.88rem; }
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 16px;
     }
-    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .between { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
     .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
     label { font-size: 0.85rem; color: var(--muted); display: block; margin-bottom: 4px; }
     input[type="text"], input[type="password"], textarea {
@@ -47,15 +48,15 @@
       padding: 9px 11px;
       font-size: 0.95rem;
     }
-    textarea { min-height: 84px; resize: vertical; }
+    textarea { min-height: 80px; resize: vertical; }
     button {
       background: var(--accent);
       color: #06202a;
       border: none;
       border-radius: 8px;
-      padding: 9px 14px;
+      padding: 8px 13px;
       font-weight: 700;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       cursor: pointer;
     }
     button.secondary { background: #334155; color: var(--text); }
@@ -67,6 +68,7 @@
       justify-content: space-between;
       align-items: center;
       gap: 10px;
+      flex-wrap: wrap;
       background: var(--panel2);
       border: 1px solid var(--border);
       border-radius: 8px;
@@ -90,8 +92,8 @@
       border-radius: 8px;
       padding: 12px;
     }
-    .preview-box img { max-width: 100%; max-height: 360px; border-radius: 6px; display: block; margin-top: 8px; }
-    .preview-box iframe { width: 100%; height: 380px; border: none; border-radius: 6px; background: #fff; margin-top: 8px; }
+    .preview-box img { max-width: 100%; max-height: 380px; border-radius: 6px; display: block; margin-top: 8px; }
+    .preview-box iframe { width: 100%; height: 400px; border: none; border-radius: 6px; background: #fff; margin-top: 8px; }
     .preview-box pre { margin: 8px 0 0; white-space: pre-wrap; word-break: break-word; font-size: 0.88rem; }
     .hex {
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -113,26 +115,30 @@
 <body>
 <div class="wrap">
   <div class="card">
-    <h1>KPAK 独自バイナリ パッカー＆AES-GCM暗号ラボ</h1>
-    <div class="sub">テキスト・画像・PDF・任意ファイルを1つの独自バイナリ（<code>.kpak</code>）へ結合し、AES-256-GCMで暗号化・復号します。</div>
+    <h1>KPAK マルチコンテナ（無圧縮・複数アイテム対応）</h1>
+    <div class="sub">テキスト・画像・PDF・任意ファイルを複数まとめて無圧縮で格納し、任意でAES-256-GCM暗号化します。</div>
   </div>
 
-  <!-- 1. 作成・暗号化 -->
+  <!-- 1. 複数アイテム追加＆パック作成 -->
   <div class="card">
-    <h2>1. パック作成（暗号化対応）</h2>
+    <div class="between">
+      <h2>1. 複数アイテムの追加とパック生成</h2>
+      <span id="stagedSummary" class="sub">0件 / 0 bytes</span>
+    </div>
+
     <div class="grid2">
       <div>
-        <label>テキストメモを追加（任意）</label>
-        <input type="text" id="textTitle" placeholder="ファイル名（例：memo.txt）" style="margin-bottom:6px;" />
-        <textarea id="textBody" placeholder="ここにテキストを入力..."></textarea>
-        <div style="margin-top:8px;">
-          <button class="secondary" onclick="addTextItem()">テキストをアイテムに追加</button>
+        <label>テキストを追加（何度でも追加可能）</label>
+        <input type="text" id="textTitle" placeholder="例：note1.txt" style="margin-bottom:6px;" />
+        <textarea id="textBody" placeholder="テキスト内容を入力..."></textarea>
+        <div class="row" style="margin-top:8px;">
+          <button class="secondary" onclick="addTextItem()">テキストを追加</button>
         </div>
       </div>
       <div>
-        <label>画像・PDF・その他ファイルを追加（複数可）</label>
+        <label>画像・PDF・その他ファイルを複数選択して追加</label>
         <input type="file" id="fileInput" multiple onchange="addFiles(this.files)" style="margin-top:4px;" />
-        <div class="sub" style="margin-top:8px;">PNG / JPEG / PDF / JSON / バイナリなど、そのまま生バイト列で格納します。</div>
+        <div class="sub" style="margin-top:8px;">複数ファイルの一括選択や、別々の追加操作で複数アイテムを積み上げられます。</div>
       </div>
     </div>
 
@@ -142,34 +148,35 @@
 
     <div class="grid2">
       <div>
-        <label>拡張子（例：.kpak）</label>
-        <input type="text" id="extInput" value=".kpak" />
+        <label>出力ファイル名（拡張子付き）</label>
+        <input type="text" id="outFileName" value="bundle.kpak" />
       </div>
       <div>
-        <label>暗号化パスワード（空欄なら平文フラグ 0 で保存）</label>
-        <input type="password" id="encPassword" placeholder="例：my-secret-key-2026" />
+        <label>暗号化パスワード（空欄なら無暗号化）</label>
+        <input type="password" id="encPassword" placeholder="任意：暗号化する場合のみ入力" />
       </div>
     </div>
 
     <div class="row" style="margin-top:12px;">
-      <button class="success" onclick="exportBinary()">独自バイナリを生成して保存</button>
+      <button class="success" onclick="exportBinary()">まとめてバイナリ出力</button>
+      <button class="secondary" onclick="clearStaged()">リストを全消去</button>
     </div>
     <div id="packStatus" class="status"></div>
   </div>
 
-  <!-- 2. 読み込み・復号・プレビュー -->
+  <!-- 2. 読み込み・復号・複数アイテム一覧＆プレビュー -->
   <div class="card">
-    <h2>2. 独自バイナリの読み込み・復号・プレビュー</h2>
+    <h2>2. 読み込み・復号・複数アイテム展開</h2>
     <div class="grid2">
       <div>
         <label>独自バイナリファイルを選択</label>
         <input type="file" id="binInput" onchange="handleBinFile(this.files[0])" />
       </div>
       <div>
-        <label>復号パスワード（暗号化ファイルの場合に入力）</label>
+        <label>復号パスワード</label>
         <div class="row">
-          <input type="password" id="decPassword" placeholder="保存時と同じパスワード" style="flex:1;" />
-          <button onclick="unpackCurrent()">読み込む／復号</button>
+          <input type="password" id="decPassword" placeholder="暗号化されている場合に入力" style="flex:1;" />
+          <button onclick="unpackCurrent()">展開／復号</button>
         </div>
       </div>
     </div>
@@ -180,8 +187,8 @@
 
   <!-- 3. 16進ダンプ -->
   <div class="card">
-    <h2>3. バイナリ構造ダンプ（先頭256バイトの16進表記）</h2>
-    <div id="hexDump" class="hex">まだバイナリデータがありません。</div>
+    <h2>3. 先頭バイナリダンプ（最大256バイト）</h2>
+    <div id="hexDump" class="hex">データ未読み込み</div>
   </div>
 </div>
 
@@ -194,8 +201,9 @@ const FLAG_ENCRYPTED = 1;
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
-let stagedItems = []; // { tag, name, mime, bytes: Uint8Array }
+let stagedItems = [];
 let lastLoadedBytes = null;
+let restoredItems = [];
 
 function addTextItem() {
   const titleEl = document.getElementById("textTitle");
@@ -205,7 +213,7 @@ function addTextItem() {
     alert("テキスト本文を入力してください。");
     return;
   }
-  const name = (titleEl.value.trim() || `note_${stagedItems.length + 1}.txt`);
+  const name = (titleEl.value.trim() || `text_${stagedItems.length + 1}.txt`);
   stagedItems.push({
     tag: "TEXT",
     name,
@@ -224,7 +232,7 @@ async function addFiles(fileList) {
     let tag = "BINR";
     if (file.type.startsWith("image/")) tag = "IMAG";
     else if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) tag = "PDFD";
-    else if (file.type.startsWith("text/")) tag = "TEXT";
+    else if (file.type.startsWith("text/") || file.type === "application/json") tag = "TEXT";
 
     stagedItems.push({
       tag,
@@ -242,18 +250,27 @@ function removeStaged(idx) {
   renderStaged();
 }
 
+function clearStaged() {
+  stagedItems = [];
+  renderStaged();
+}
+
 function renderStaged() {
-  const el = document.getElementById("stagedList");
+  const listEl = document.getElementById("stagedList");
+  const sumEl = document.getElementById("stagedSummary");
+  const totalBytes = stagedItems.reduce((acc, it) => acc + it.bytes.length, 0);
+  sumEl.textContent = `${stagedItems.length}件 / ${totalBytes.toLocaleString()} bytes（無圧縮）`;
+
   if (stagedItems.length === 0) {
-    el.innerHTML = `<div class="sub">追加されたアイテムはありません。</div>`;
+    listEl.innerHTML = `<div class="sub">アイテムが追加されていません。</div>`;
     return;
   }
-  el.innerHTML = stagedItems.map((it, i) => `
+  listEl.innerHTML = stagedItems.map((it, i) => `
     <div class="item-row">
       <div>
         <span class="tag">${it.tag}</span>
         <strong>${escapeHtml(it.name)}</strong>
-        <span class="sub">(${it.bytes.length.toLocaleString()} bytes / ${escapeHtml(it.mime)})</span>
+        <span class="sub">(${it.bytes.length.toLocaleString()} bytes)</span>
       </div>
       <button class="danger" onclick="removeStaged(${i})">削除</button>
     </div>
@@ -261,8 +278,7 @@ function renderStaged() {
 }
 
 function packItemsToPayload(items) {
-  // 4B itemCount + 各アイテム [4B tag][2B nameLen][name][2B mimeLen][mime][4B dataLen][data]
-  let total = 4;
+  let total = 4; // 4B item count
   const encoded = items.map(it => {
     const tagBytes = enc.encode(it.tag.padEnd(4, " ").slice(0, 4));
     const nameBytes = enc.encode(it.name);
@@ -298,17 +314,19 @@ function unpackPayloadToItems(payloadBytes) {
   const items = [];
 
   for (let i = 0; i < count; i++) {
-    if (pos + 4 > payloadBytes.byteLength) throw new Error("チャンクヘッダが破損しています。");
+    if (pos + 4 > payloadBytes.byteLength) throw new Error("アイテムヘッダが破損しています。");
     const tag = dec.decode(payloadBytes.subarray(pos, pos + 4)).trim(); pos += 4;
 
     const nameLen = view.getUint16(pos, false); pos += 2;
+    if (pos + nameLen > payloadBytes.byteLength) throw new Error("ファイル名長が不正です。");
     const name = dec.decode(payloadBytes.subarray(pos, pos + nameLen)); pos += nameLen;
 
     const mimeLen = view.getUint16(pos, false); pos += 2;
+    if (pos + mimeLen > payloadBytes.byteLength) throw new Error("MIME長が不正です。");
     const mime = dec.decode(payloadBytes.subarray(pos, pos + mimeLen)); pos += mimeLen;
 
     const dataLen = view.getUint32(pos, false); pos += 4;
-    if (pos + dataLen > payloadBytes.byteLength) throw new Error("データ長がファイル末尾を超えています。");
+    if (pos + dataLen > payloadBytes.byteLength) throw new Error("データ長が末尾を超えています。");
     const bytes = payloadBytes.slice(pos, pos + dataLen); pos += dataLen;
 
     items.push({ tag, name, mime, bytes });
@@ -325,12 +343,7 @@ async function deriveAesKey(password, saltBytes) {
     ["deriveKey"]
   );
   return crypto.subtle.deriveKey(
-    {
-      name: "PBKDF2",
-      salt: saltBytes,
-      iterations: 150000,
-      hash: "SHA-256"
-    },
+    { name: "PBKDF2", salt: saltBytes, iterations: 150000, hash: "SHA-256" },
     keyMaterial,
     { name: "AES-GCM", length: 256 },
     false,
@@ -342,7 +355,7 @@ async function exportBinary() {
   const statusEl = document.getElementById("packStatus");
   try {
     if (stagedItems.length === 0) {
-      statusEl.innerHTML = `<span class="err">先にテキストまたはファイルを1つ以上追加してください。</span>`;
+      statusEl.innerHTML = `<span class="err">1件以上のアイテムを追加してください。</span>`;
       return;
     }
     const password = document.getElementById("encPassword").value;
@@ -357,11 +370,7 @@ async function exportBinary() {
       const salt = crypto.getRandomValues(new Uint8Array(16));
       const iv = crypto.getRandomValues(new Uint8Array(12));
       const key = await deriveAesKey(password, salt);
-      const cipherBuf = await crypto.subtle.encrypt(
-        { name: "AES-GCM", iv },
-        key,
-        payload
-      );
+      const cipherBuf = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, payload);
       const cipherBytes = new Uint8Array(cipherBuf);
       bodyPart = new Uint8Array(16 + 12 + cipherBytes.length);
       bodyPart.set(salt, 0);
@@ -371,7 +380,6 @@ async function exportBinary() {
       bodyPart = payload;
     }
 
-    // 12B ヘッダ: [4B MAGIC][2B VERSION][2B FLAG][4B ITEM_COUNT]
     const out = new Uint8Array(12 + bodyPart.length);
     const view = new DataView(out.buffer);
     out.set(enc.encode(MAGIC), 0);
@@ -380,22 +388,22 @@ async function exportBinary() {
     view.setUint32(8, isEncrypted ? 0 : stagedItems.length, false);
     out.set(bodyPart, 12);
 
-    let ext = document.getElementById("extInput").value.trim() || ".kpak";
-    if (!ext.startsWith(".")) ext = "." + ext;
+    let fileName = document.getElementById("outFileName").value.trim() || "bundle.kpak";
+    if (!fileName.includes(".")) fileName += ".kpak";
 
     const blob = new Blob([out], { type: "application/octet-stream" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `package${ext}`;
+    a.download = fileName;
     a.click();
     URL.revokeObjectURL(url);
 
     lastLoadedBytes = out;
     renderHexDump(out);
-    statusEl.textContent = `生成完了: ${out.length.toLocaleString()} bytes（${isEncrypted ? "AES-256-GCM 暗号化済み" : "平文コンテナ"}）`;
+    statusEl.textContent = `出力完了: ${fileName}（${stagedItems.length}件 / ${out.length.toLocaleString()} bytes / ${isEncrypted ? "暗号化" : "平文"}）`;
   } catch (e) {
-    statusEl.innerHTML = `<span class="err">生成エラー: ${escapeHtml(e.message)}</span>`;
+    statusEl.innerHTML = `<span class="err">出力エラー: ${escapeHtml(e.message)}</span>`;
   }
 }
 
@@ -413,18 +421,19 @@ async function unpackCurrent() {
   const prevEl = document.getElementById("previewArea");
   listEl.innerHTML = "";
   prevEl.innerHTML = "";
+  restoredItems = [];
 
   if (!lastLoadedBytes) {
-    statusEl.innerHTML = `<span class="err">先に独自バイナリファイルを選択してください。</span>`;
+    statusEl.innerHTML = `<span class="err">バイナリファイルを選択してください。</span>`;
     return;
   }
 
   try {
     const bytes = lastLoadedBytes;
-    if (bytes.byteLength < 12) throw new Error("ヘッダ（12バイト）が不足しています。");
+    if (bytes.byteLength < 12) throw new Error("ヘッダが不足しています。");
 
     const magic = dec.decode(bytes.subarray(0, 4));
-    if (magic !== MAGIC) throw new Error(`マジックナンバー不一致: "${magic}"（期待値: "${MAGIC}"）`);
+    if (magic !== MAGIC) throw new Error(`マジック不一致: "${magic}"`);
 
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     const ver = view.getUint16(4, false);
@@ -435,7 +444,7 @@ async function unpackCurrent() {
     if (flag === FLAG_ENCRYPTED) {
       if (bytes.byteLength < 12 + 16 + 12 + 16) throw new Error("暗号化データが短すぎます。");
       const password = document.getElementById("decPassword").value;
-      if (!password) throw new Error("このファイルは暗号化されています。復号パスワードを入力してください。");
+      if (!password) throw new Error("復号パスワードを入力してください。");
 
       const salt = bytes.subarray(12, 28);
       const iv = bytes.subarray(28, 40);
@@ -443,25 +452,21 @@ async function unpackCurrent() {
       const key = await deriveAesKey(password, salt);
 
       try {
-        const plainBuf = await crypto.subtle.decrypt(
-          { name: "AES-GCM", iv },
-          key,
-          cipherBytes
-        );
+        const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, cipherBytes);
         payloadBytes = new Uint8Array(plainBuf);
       } catch {
-        throw new Error("復号に失敗しました。パスワードが間違っているか、データが改ざんされています。");
+        throw new Error("復号失敗：パスワード不一致またはデータ破損です。");
       }
     } else if (flag === FLAG_PLAIN) {
       payloadBytes = bytes.subarray(12);
     } else {
-      throw new Error(`不明なフラグ値: ${flag}`);
+      throw new Error(`未対応フラグ: ${flag}`);
     }
 
-    const items = unpackPayloadToItems(payloadBytes);
-    statusEl.textContent = `読み込み成功: ${items.length} 件のアイテムを復元（${flag === FLAG_ENCRYPTED ? "AES-256-GCM 復号済み" : "平文"}）`;
+    restoredItems = unpackPayloadToItems(payloadBytes);
+    statusEl.textContent = `展開成功: ${restoredItems.length}件のアイテムを復元（${flag === FLAG_ENCRYPTED ? "暗号化解除" : "平文"}）`;
 
-    items.forEach((it, idx) => {
+    restoredItems.forEach((it, idx) => {
       const row = document.createElement("div");
       row.className = "item-row";
       row.innerHTML = `
@@ -478,15 +483,14 @@ async function unpackCurrent() {
       listEl.appendChild(row);
     });
 
-    window.__restoredItems = items;
-    if (items.length > 0) previewItem(0);
+    if (restoredItems.length > 0) previewItem(0);
   } catch (e) {
     statusEl.innerHTML = `<span class="err">${escapeHtml(e.message)}</span>`;
   }
 }
 
 function previewItem(idx) {
-  const it = (window.__restoredItems || [])[idx];
+  const it = restoredItems[idx];
   if (!it) return;
   const prevEl = document.getElementById("previewArea");
   const blob = new Blob([it.bytes], { type: it.mime || "application/octet-stream" });
@@ -495,35 +499,35 @@ function previewItem(idx) {
   if (it.tag === "TEXT" || it.mime.startsWith("text/") || it.mime === "application/json") {
     prevEl.innerHTML = `
       <div class="preview-box">
-        <strong>プレビュー: ${escapeHtml(it.name)}</strong>
+        <strong>${escapeHtml(it.name)}</strong>
         <pre>${escapeHtml(dec.decode(it.bytes))}</pre>
       </div>
     `;
   } else if (it.tag === "IMAG" || it.mime.startsWith("image/")) {
     prevEl.innerHTML = `
       <div class="preview-box">
-        <strong>プレビュー: ${escapeHtml(it.name)}</strong>
+        <strong>${escapeHtml(it.name)}</strong>
         <img src="${url}" alt="${escapeHtml(it.name)}" />
       </div>
     `;
   } else if (it.tag === "PDFD" || it.mime === "application/pdf") {
     prevEl.innerHTML = `
       <div class="preview-box">
-        <strong>プレビュー: ${escapeHtml(it.name)}</strong>
+        <strong>${escapeHtml(it.name)}</strong>
         <iframe src="${url}"></iframe>
       </div>
     `;
   } else {
     prevEl.innerHTML = `
       <div class="preview-box">
-        <strong>${escapeHtml(it.name)}</strong>（バイナリデータ ${it.bytes.length.toLocaleString()} bytes）— 「保存」ボタンから取り出せます。
+        <strong>${escapeHtml(it.name)}</strong>（${it.bytes.length.toLocaleString()} bytes）— 「保存」から個別出力できます。
       </div>
     `;
   }
 }
 
 function downloadItem(idx) {
-  const it = (window.__restoredItems || [])[idx];
+  const it = restoredItems[idx];
   if (!it) return;
   const blob = new Blob([it.bytes], { type: it.mime || "application/octet-stream" });
   const url = URL.createObjectURL(blob);
