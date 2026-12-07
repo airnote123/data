@@ -180,30 +180,30 @@
     const APP_CONFIG = Object.freeze({
       // --- 1. マスターキー3種設定 ---
       // [開錠用] 新規発行時の暗号化と、復号時の実際の開錠に使われる内部実鍵
-      UNLOCK_MASTER_KEY: "MK-INTERNAL-UNLOCK-KEY-98A4F1C2",
+      UNLOCK_MASTER_KEY: "MK-2026-UNLOCK-MASTER-KEY-PE6M379C",
 
       // [旧用] 新用キーへの照会（取得窓口）専用キー（ファイル復号自体は不可）
-      OLD_MASTER_KEY: "MK-OLD-FORWARD-KEY-2026-11",
+      OLD_MASTER_KEY: "MK-2026-ver1-MASTER-KEY-B9NU88TA",
 
       // [新用] 利用者へ配布する新しいキー（復号欄に入力されると裏で開錠用に自動置換）
-      NEW_MASTER_KEY: "MK-NEW-PORTAL-KEY-2026-12",
+      NEW_MASTER_KEY: "MK-2026-ver2-MASTER-KEY-G7W5NHPR",
 
       // --- 2. 旧用キー → 新用キー 照会制御設定 ---
       // true: 照会機能を有効化 / false: 完全に無効化
       OLD_KEY_FORWARD_ENABLED: true,
 
       // 照会有効期限（ISO日時文字列、例: "2026-12-31T23:59:59+09:00" / 空欄 "" なら無期限）
-      OLD_KEY_EXPIRES_AT: "2026-12-31T23:59:59+09:00",
+      OLD_KEY_EXPIRES_AT: "2026-12-15T23:59:59+09:00",
 
       // --- 3. お知らせバナー表示設定 ---
       // true: 画面上部に「お知らせ」を表示 / false: 非表示
       NOTICE_ENABLED: true,
       // 通知種別: "info"（青系） / "warning"（黄・琥珀系） / "important"（赤系）
-      NOTICE_TYPE: "info",
+      NOTICE_TYPE: "important",
       // お知らせタイトル
-      NOTICE_TITLE: "【重要】2026年12月度 マスターキー更新のお知らせ",
+      NOTICE_TITLE: "【重要】2026年12月 マスターキー更新のお知らせ",
       // お知らせ本文（改行可）
-      NOTICE_BODY: "マスターキーが新世代へ更新されました。旧マスターキーをお持ちの方は、ページ下部の「3. マスターキー更新案内」から現行キーをご確認いただけます。"
+      NOTICE_BODY: "マスターキーが更新されました。旧マスターキーをお持ちの方は、ページ下部の「3. マスターキー更新案内」から現行キーをご確認いただけますが、12/15までとなります。それ以降は現行キーは確認できませんのでご注意ください。"
     });
 
     // 独自バイナリ仕様定数
