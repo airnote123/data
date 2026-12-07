@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KPAK v3 マスターキー内蔵パッカー＆ビューア</title>
+  <title>KPAK セキュアアーカイブ パッカー＆ビューア</title>
   <!-- Tailwind CSS の読み込み -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts (Inter & Noto Sans JP) -->
@@ -30,19 +30,30 @@
     <header class="bg-stone-50 border border-stone-200/90 rounded-2xl p-5 shadow-sm">
       <div>
         <span class="inline-block px-2.5 py-0.5 text-xs font-bold tracking-wider uppercase rounded-full bg-sky-100 text-sky-800 border border-sky-200 mb-2">
-          KPAK FORMAT v3 / NO-COMPRESSION
+          KPAK SECURE ARCHIVE v3
         </span>
-        <h1 class="text-xl sm:text-2xl font-bold text-stone-900">KPAK 独自バイナリ パッカー＆暗号ビューア</h1>
+        <h1 class="text-xl sm:text-2xl font-bold text-stone-900">KPAK セキュアアーカイブ パッカー＆ビューア</h1>
         <p class="text-sm text-stone-600 mt-1">
-          テキスト・画像・PDF・任意ファイルを無圧縮で1つの独自バイナリへ結合し、内蔵マスターキー＋個別パスワードで暗号化・追記保存します。
+          複数の資料・画像・PDF・テキストを無圧縮のまま1つの暗号化アーカイブ（.kpak）にまとめ、安全に保管・閲覧できます。
         </p>
       </div>
     </header>
 
+    <!-- お知らせバナー（APP_CONFIG.NOTICE_ENABLED で表示・非表示を切り替え） -->
+    <section id="noticeBanner" class="hidden rounded-2xl border p-4 sm:p-5 shadow-sm transition-all">
+      <div class="flex items-start gap-3">
+        <span id="noticeBadge" class="shrink-0 inline-block px-2.5 py-0.5 text-xs font-bold rounded-full"></span>
+        <div class="space-y-1 min-w-0">
+          <h2 id="noticeTitle" class="text-sm sm:text-base font-bold"></h2>
+          <p id="noticeBody" class="text-xs sm:text-sm leading-relaxed whitespace-pre-line"></p>
+        </div>
+      </div>
+    </section>
+
     <!-- セクション1: パック作成・暗号化 -->
     <section class="bg-stone-50 border border-stone-200/90 rounded-2xl p-5 shadow-sm space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-base sm:text-lg font-bold text-sky-800">1. アイテム追加と独自バイナリ生成（無圧縮・複数対応）</h2>
+        <h2 class="text-base sm:text-lg font-bold text-sky-800">1. 資料の追加とアーカイブ作成</h2>
         <span id="stagedSummary" class="text-xs font-semibold px-3 py-1 rounded-full bg-stone-200/80 text-stone-700">
           0件 / 0 bytes
         </span>
@@ -51,9 +62,9 @@
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <!-- テキスト追加 -->
         <div class="bg-stone-100/80 border border-stone-200 rounded-xl p-4 space-y-2.5">
-          <label class="block text-xs font-semibold text-stone-700">テキストアイテムを追加</label>
-          <input type="text" id="textTitle" placeholder="ファイル名（例：memo.txt）" class="w-full bg-stone-50 border border-stone-300 rounded-lg px-3 py-2 text-sm text-stone-900 focus:outline-none focus:border-sky-600" />
-          <textarea id="textBody" rows="3" placeholder="ここにテキストを入力..." class="w-full bg-stone-50 border border-stone-300 rounded-lg px-3 py-2 text-sm text-stone-900 focus:outline-none focus:border-sky-600"></textarea>
+          <label class="block text-xs font-semibold text-stone-700">テキストメモを追加</label>
+          <input type="text" id="textTitle" placeholder="タイトル・ファイル名（例：summary.txt）" class="w-full bg-stone-50 border border-stone-300 rounded-lg px-3 py-2 text-sm text-stone-900 focus:outline-none focus:border-sky-600" />
+          <textarea id="textBody" rows="3" placeholder="本文を入力してください..." class="w-full bg-stone-50 border border-stone-300 rounded-lg px-3 py-2 text-sm text-stone-900 focus:outline-none focus:border-sky-600"></textarea>
           <button type="button" onclick="addTextItem()" class="w-full sm:w-auto px-4 py-2 rounded-lg bg-stone-200 hover:bg-stone-300 text-stone-800 font-semibold text-sm transition">
             ＋ テキストを追加
           </button>
@@ -62,11 +73,11 @@
         <!-- ファイル追加 -->
         <div class="bg-stone-100/80 border border-stone-200 rounded-xl p-4 flex flex-col justify-between space-y-3">
           <div>
-            <label class="block text-xs font-semibold text-stone-700 mb-2">画像・PDF・任意ファイルを複数追加</label>
+            <label class="block text-xs font-semibold text-stone-700 mb-2">ファイルを追加（複数選択・追加登録可）</label>
             <input type="file" id="fileInput" multiple onchange="addFiles(this.files)" class="block w-full text-sm text-stone-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-sky-100 file:text-sky-800 hover:file:bg-sky-200 cursor-pointer" />
           </div>
           <p class="text-xs text-stone-600 leading-relaxed">
-            PNG / JPEG / WebP / PDF / JSON / バイナリなど、元のバイト列をそのまま無圧縮で結合します。複数回に分けて追加できます。
+            画像（PNG / JPEG / WebP）、PDF、各種ドキュメントやデータファイルを画質・品質劣化なしの無圧縮状態でそのまま格納します。
           </p>
         </div>
       </div>
@@ -76,24 +87,24 @@
 
       <div class="border-t border-stone-200 pt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
-          <label class="block text-xs font-semibold text-stone-700 mb-1">保存ファイル名（拡張子は .kpak 固定）</label>
+          <label class="block text-xs font-semibold text-stone-700 mb-1">出力ファイル名</label>
           <div class="flex items-stretch">
             <input type="text" id="outFileName" value="archive" placeholder="archive" class="w-full bg-stone-100/70 border border-r-0 border-stone-300 rounded-l-xl px-3.5 py-2.5 text-sm text-stone-900 mono-font focus:outline-none focus:border-sky-600" />
             <span class="inline-flex items-center px-3.5 rounded-r-xl border border-stone-300 bg-stone-200/80 text-sm font-bold text-stone-700 mono-font select-none">.kpak</span>
           </div>
         </div>
         <div>
-          <label class="block text-xs font-semibold text-stone-700 mb-1">個別パスワード（任意：空欄でも内蔵マスターキーで暗号化されます）</label>
-          <input type="password" id="encPassword" placeholder="共有相手に教える個別パスワード（任意）" class="w-full bg-stone-100/70 border border-stone-300 rounded-xl px-3.5 py-2.5 text-sm text-stone-900 focus:outline-none focus:border-sky-600" />
+          <label class="block text-xs font-semibold text-stone-700 mb-1">共有用パスワード（任意）</label>
+          <input type="password" id="encPassword" placeholder="共有相手専用のパスワードを設定する場合に入力" class="w-full bg-stone-100/70 border border-stone-300 rounded-xl px-3.5 py-2.5 text-sm text-stone-900 focus:outline-none focus:border-sky-600" />
         </div>
       </div>
 
       <div class="flex flex-wrap items-center gap-3 pt-1">
         <button type="button" onclick="exportBinary()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm transition">
-          独自バイナリを生成して保存
+          アーカイブを生成して保存
         </button>
         <button type="button" onclick="clearStaged()" class="px-4 py-2.5 rounded-xl bg-stone-200 hover:bg-stone-300 text-stone-700 font-semibold text-sm transition">
-          追加リストをクリア
+          リストをクリア
         </button>
       </div>
       <div id="packStatus" class="text-xs sm:text-sm text-sky-700 font-medium"></div>
@@ -102,23 +113,23 @@
     <!-- セクション2: 読み込み・復号・プレビュー -->
     <section class="bg-stone-50 border border-stone-200/90 rounded-2xl p-5 shadow-sm space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-base sm:text-lg font-bold text-sky-800">2. 独自バイナリの読み込み・復号・既存ファイルへの追記</h2>
+        <h2 class="text-base sm:text-lg font-bold text-sky-800">2. アーカイブの閲覧・復号・追記編集</h2>
         <button type="button" id="appendAllBtn" onclick="loadRestoredToStaged()" class="hidden px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-sm transition">
-          ＋ 展開した全アイテムを作成リストへ取り込む（追記用）
+          ＋ 展開した全項目を作成リストへ取り込む
         </button>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
-          <label class="block text-xs font-semibold text-stone-700 mb-1.5">独自バイナリファイル（.kpak 等）を選択</label>
+          <label class="block text-xs font-semibold text-stone-700 mb-1.5">アーカイブファイル（.kpak）を選択</label>
           <input type="file" id="binInput" onchange="handleBinFile(this.files[0])" class="block w-full text-sm text-stone-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-sky-100 file:text-sky-800 hover:file:bg-sky-200 cursor-pointer" />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-stone-700 mb-1.5">解除キー（個別パスワード または 内蔵マスターキーを入力）</label>
+          <label class="block text-xs font-semibold text-stone-700 mb-1.5">アクセスキー（マスターキー または 共有パスワード）</label>
           <div class="flex gap-2">
-            <input type="password" id="decPassword" placeholder="パスワードまたはマスターキーを入力" class="flex-1 bg-stone-100/70 border border-stone-300 rounded-xl px-3.5 py-2 text-sm text-stone-900 focus:outline-none focus:border-sky-600" />
+            <input type="password" id="decPassword" placeholder="アクセスキーを入力してください" class="flex-1 bg-stone-100/70 border border-stone-300 rounded-xl px-3.5 py-2 text-sm text-stone-900 focus:outline-none focus:border-sky-600" />
             <button type="button" onclick="unpackCurrent()" class="px-4 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-bold text-sm transition">
-              展開／復号
+              復号して開く
             </button>
           </div>
         </div>
@@ -129,23 +140,70 @@
       <div id="previewArea"></div>
     </section>
 
-    <!-- セクション3: 16進ダンプ -->
-    <section class="bg-stone-50 border border-stone-200/90 rounded-2xl p-5 shadow-sm space-y-2">
-      <div class="flex items-center justify-between">
-        <h2 class="text-base sm:text-lg font-bold text-sky-800">3. バイナリ先頭ダンプ（最大256バイト / 16進数）</h2>
-        <span class="text-xs text-stone-500 mono-font">Magic: KPAK (4B) + Ver (2B) + Flag (2B)</span>
+    <!-- セクション3: マスターキー更新案内（旧キー認証による現行キー照会） -->
+    <section id="keyRotationSection" class="bg-stone-50 border border-stone-200/90 rounded-2xl p-5 shadow-sm space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-base sm:text-lg font-bold text-sky-800">3. マスターキー更新案内（現行キーの確認）</h2>
+        <span id="rotationStatusBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-stone-200 text-stone-700"></span>
       </div>
-      <pre id="hexDump" class="bg-stone-100 border border-stone-200 rounded-xl p-3.5 text-xs text-stone-700 mono-font overflow-x-auto max-h-56 leading-relaxed">データ未読み込み</pre>
+      <div id="rotationEnabledArea" class="space-y-3">
+        <p id="rotationGuideText" class="text-xs text-stone-600">
+          旧マスターキーをお持ちの方は、以下から認証を行うことで現在有効なマスターキーを確認できます。
+        </p>
+        <div class="flex flex-col sm:flex-row gap-2 max-w-xl">
+          <input type="password" id="oldKeyVerifyInput" placeholder="旧マスターキーを入力" class="flex-1 bg-stone-100/70 border border-stone-300 rounded-xl px-3.5 py-2 text-sm text-stone-900 focus:outline-none focus:border-sky-600" />
+          <button type="button" onclick="verifyAndRevealNewKey()" class="px-4 py-2 rounded-xl bg-stone-800 hover:bg-stone-900 text-white font-bold text-sm transition">
+            現行キーを表示
+          </button>
+        </div>
+        <div id="revealedNewKeyBox" class="hidden bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-2">
+          <div class="text-xs sm:text-sm">
+            <span class="font-bold text-emerald-900 block mb-0.5">現在有効なマスターキー：</span>
+            <code id="revealedNewKeyValue" class="mono-font text-sm font-bold text-emerald-800 select-all"></code>
+          </div>
+          <button type="button" onclick="copyRevealedNewKey()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
+            コピー
+          </button>
+        </div>
+      </div>
+      <div id="rotationDisabledNote" class="hidden text-xs text-stone-500 bg-stone-100 border border-stone-200 rounded-xl px-3.5 py-2.5">
+        旧マスターキーによる照会受付は現在終了しています。最新のマスターキーは管理者へお問い合わせください。
+      </div>
     </section>
 
   </div>
 
   <script>
     // =========================================================================
-    // 【ここを直接書き換えるとHTML内蔵マスターキーになります（Web画面からは編集不可）】
+    // 【管理者設定エリア】マスターキー設定 ＆ お知らせ表示設定
     // =========================================================================
-    const EMBEDDED_MASTER_KEY = Object.freeze({
-      value: "MK-2026-CUSTOM-MASTER-KEY-98A4F1C2"
+    const APP_CONFIG = Object.freeze({
+      // --- 1. マスターキー3種設定 ---
+      // [開錠用] 新規発行時の暗号化と、復号時の実際の開錠に使われる内部実鍵
+      UNLOCK_MASTER_KEY: "MK-INTERNAL-UNLOCK-KEY-98A4F1C2",
+
+      // [旧用] 新用キーへの照会（取得窓口）専用キー（ファイル復号自体は不可）
+      OLD_MASTER_KEY: "MK-OLD-FORWARD-KEY-2026-11",
+
+      // [新用] 利用者へ配布する新しいキー（復号欄に入力されると裏で開錠用に自動置換）
+      NEW_MASTER_KEY: "MK-NEW-PORTAL-KEY-2026-12",
+
+      // --- 2. 旧用キー → 新用キー 照会制御設定 ---
+      // true: 照会機能を有効化 / false: 完全に無効化
+      OLD_KEY_FORWARD_ENABLED: true,
+
+      // 照会有効期限（ISO日時文字列、例: "2026-12-31T23:59:59+09:00" / 空欄 "" なら無期限）
+      OLD_KEY_EXPIRES_AT: "2026-12-31T23:59:59+09:00",
+
+      // --- 3. お知らせバナー表示設定 ---
+      // true: 画面上部に「お知らせ」を表示 / false: 非表示
+      NOTICE_ENABLED: true,
+      // 通知種別: "info"（青系） / "warning"（黄・琥珀系） / "important"（赤系）
+      NOTICE_TYPE: "info",
+      // お知らせタイトル
+      NOTICE_TITLE: "【重要】2026年12月度 マスターキー更新のお知らせ",
+      // お知らせ本文（改行可）
+      NOTICE_BODY: "マスターキーが新世代へ更新されました。旧マスターキーをお持ちの方は、ページ下部の「3. マスターキー更新案内」から現行キーをご確認いただけます。"
     });
 
     // 独自バイナリ仕様定数
@@ -164,8 +222,126 @@
 
     // 初期化処理
     window.addEventListener("DOMContentLoaded", () => {
+      initNoticeUI();
       renderStaged();
+      initRotationUI();
     });
+
+    // お知らせバナーの初期化
+    function initNoticeUI() {
+      const banner = document.getElementById("noticeBanner");
+      if (!APP_CONFIG.NOTICE_ENABLED) {
+        banner.classList.add("hidden");
+        return;
+      }
+
+      const badge = document.getElementById("noticeBadge");
+      const titleEl = document.getElementById("noticeTitle");
+      const bodyEl = document.getElementById("noticeBody");
+
+      const type = (APP_CONFIG.NOTICE_TYPE || "info").toLowerCase();
+      if (type === "important") {
+        banner.className = "rounded-2xl border border-rose-200 bg-rose-50/90 text-rose-900 p-4 sm:p-5 shadow-sm";
+        badge.className = "shrink-0 inline-block px-2.5 py-0.5 text-xs font-bold rounded-full bg-rose-200 text-rose-900";
+        badge.textContent = "重要";
+      } else if (type === "warning") {
+        banner.className = "rounded-2xl border border-amber-200 bg-amber-50/90 text-amber-950 p-4 sm:p-5 shadow-sm";
+        badge.className = "shrink-0 inline-block px-2.5 py-0.5 text-xs font-bold rounded-full bg-amber-200 text-amber-900";
+        badge.textContent = "注意";
+      } else {
+        banner.className = "rounded-2xl border border-sky-200 bg-sky-50/90 text-sky-950 p-4 sm:p-5 shadow-sm";
+        badge.className = "shrink-0 inline-block px-2.5 py-0.5 text-xs font-bold rounded-full bg-sky-200 text-sky-900";
+        badge.textContent = "お知らせ";
+      }
+
+      titleEl.textContent = APP_CONFIG.NOTICE_TITLE || "";
+      bodyEl.textContent = APP_CONFIG.NOTICE_BODY || "";
+      banner.classList.remove("hidden");
+    }
+
+    // 旧用キーの照会有効状態と期限を判定
+    function getForwardAvailability() {
+      if (!APP_CONFIG.OLD_KEY_FORWARD_ENABLED) {
+        return { active: false, reason: "現在受付を停止しています。" };
+      }
+      const expStr = (APP_CONFIG.OLD_KEY_EXPIRES_AT || "").trim();
+      if (expStr) {
+        const expTime = Date.parse(expStr);
+        if (!Number.isNaN(expTime) && Date.now() > expTime) {
+          return { active: false, reason: `受付期限（${new Date(expTime).toLocaleString("ja-JP")}）を過ぎています。` };
+        }
+        if (!Number.isNaN(expTime)) {
+          return { active: true, expiresLabel: new Date(expTime).toLocaleString("ja-JP") };
+        }
+      }
+      return { active: true, expiresLabel: "無期限" };
+    }
+
+    // マスターキー更新案内UIの初期化
+    function initRotationUI() {
+      const enabledArea = document.getElementById("rotationEnabledArea");
+      const disabledNote = document.getElementById("rotationDisabledNote");
+      const badge = document.getElementById("rotationStatusBadge");
+      const guideText = document.getElementById("rotationGuideText");
+      const status = getForwardAvailability();
+
+      if (status.active) {
+        enabledArea.classList.remove("hidden");
+        disabledNote.classList.add("hidden");
+        badge.textContent = `受付中（期限: ${status.expiresLabel}）`;
+        badge.className = "text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800";
+        guideText.textContent = `旧マスターキーを入力して認証すると、現在有効なマスターキーを確認できます（受付期限: ${status.expiresLabel}）。`;
+      } else {
+        enabledArea.classList.add("hidden");
+        disabledNote.classList.remove("hidden");
+        disabledNote.textContent = `旧マスターキーによる照会は現在ご利用いただけません（${status.reason}）。最新のマスターキーは管理者へご確認ください。`;
+        badge.textContent = "受付終了";
+        badge.className = "text-xs font-semibold px-2.5 py-1 rounded-full bg-stone-200 text-stone-600";
+      }
+    }
+
+    // 旧用マスターキー認証による新用マスターキーの表示
+    function verifyAndRevealNewKey() {
+      const box = document.getElementById("revealedNewKeyBox");
+      const valEl = document.getElementById("revealedNewKeyValue");
+      box.classList.add("hidden");
+      valEl.textContent = "";
+
+      const status = getForwardAvailability();
+      if (!status.active) {
+        initRotationUI();
+        showToast(`現在照会できません: ${status.reason}`, true);
+        return;
+      }
+
+      const inputOld = document.getElementById("oldKeyVerifyInput").value.trim();
+      const oldKey = getOldMasterKey();
+      const newKey = getNewMasterKey();
+
+      if (!inputOld) {
+        showToast("旧マスターキーを入力してください。", true);
+        return;
+      }
+      if (!oldKey || inputOld !== oldKey) {
+        showToast("入力されたキーが一致しません。", true);
+        return;
+      }
+
+      valEl.textContent = newKey;
+      box.classList.remove("hidden");
+      showToast("認証が完了しました。現行のマスターキーを表示しています。");
+    }
+
+    async function copyRevealedNewKey() {
+      const text = document.getElementById("revealedNewKeyValue").textContent;
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast("マスターキーをクリップボードにコピーしました。");
+      } catch {
+        showToast("コピーに失敗しました。手動で選択してコピーしてください。", true);
+      }
+    }
 
     // 通知バナー表示（alert不使用）
     function showToast(message, isError = false) {
@@ -183,9 +359,19 @@
       }, 3500);
     }
 
-    // 内蔵マスターキー取得（常にコード内定数から参照）
-    function getLockedMasterKey() {
-      return (EMBEDDED_MASTER_KEY.value || "").trim();
+    // 1. 開錠用マスターキー取得
+    function getUnlockMasterKey() {
+      return (APP_CONFIG.UNLOCK_MASTER_KEY || "").trim();
+    }
+
+    // 2. 旧用マスターキー取得
+    function getOldMasterKey() {
+      return (APP_CONFIG.OLD_MASTER_KEY || "").trim();
+    }
+
+    // 3. 新用マスターキー取得
+    function getNewMasterKey() {
+      return (APP_CONFIG.NEW_MASTER_KEY || "").trim();
     }
 
     // 追加リストの描画と件数・バイト数更新
@@ -196,7 +382,7 @@
       sumEl.textContent = `${stagedItems.length}件 / ${totalBytes.toLocaleString()} bytes`;
 
       if (stagedItems.length === 0) {
-        listEl.innerHTML = `<div class="text-xs text-stone-500 bg-stone-100/70 border border-dashed border-stone-300 rounded-xl px-4 py-3">アイテムはまだ追加されていません。</div>`;
+        listEl.innerHTML = `<div class="text-xs text-stone-500 bg-stone-100/70 border border-dashed border-stone-300 rounded-xl px-4 py-3">アーカイブに含めるファイルやテキストを追加してください。</div>`;
         return;
       }
 
@@ -219,13 +405,13 @@
       const removed = stagedItems[idx];
       stagedItems.splice(idx, 1);
       renderStaged();
-      showToast(`「${removed.name}」を削除しました。`);
+      showToast(`「${removed.name}」をリストから削除しました。`);
     }
 
     function clearStaged() {
       stagedItems = [];
       renderStaged();
-      showToast("追加リストをクリアしました。");
+      showToast("作成リストをクリアしました。");
     }
 
     // テキストアイテム追加
@@ -234,7 +420,7 @@
       const bodyEl = document.getElementById("textBody");
       const body = bodyEl.value;
       if (!body) {
-        showToast("テキスト本文を入力してください。", true);
+        showToast("本文を入力してください。", true);
         return;
       }
       const name = titleEl.value.trim() || `note_${stagedItems.length + 1}.txt`;
@@ -247,7 +433,7 @@
       titleEl.value = "";
       bodyEl.value = "";
       renderStaged();
-      showToast(`テキスト「${name}」を追加しました。`);
+      showToast(`「${name}」を追加しました。`);
     }
 
     // 複数ファイル追加
@@ -282,7 +468,7 @@
 
     // アイテム配列を無圧縮ペイロードバイナリへ変換
     function packItemsToPayload(items) {
-      let totalSize = 4; // アイテム数(Uint32)
+      let totalSize = 4;
       const encodedItems = items.map(it => {
         const tagBytes = enc.encode(String(it.tag || "BINR").padEnd(4, " ").slice(0, 4));
         const nameBytes = enc.encode(String(it.name || "item"));
@@ -322,7 +508,7 @@
     // ペイロードバイナリをアイテム配列へ復元
     function unpackPayloadToItems(payloadBytes) {
       if (!(payloadBytes instanceof Uint8Array) || payloadBytes.byteLength < 4) {
-        throw new Error("ペイロードが短すぎるか破損しています。");
+        throw new Error("アーカイブデータが破損しているか不完全です。");
       }
       const view = new DataView(payloadBytes.buffer, payloadBytes.byteOffset, payloadBytes.byteLength);
       let pos = 0;
@@ -331,28 +517,28 @@
 
       const items = [];
       for (let i = 0; i < count; i++) {
-        if (pos + 4 > payloadBytes.byteLength) throw new Error("アイテムタグの読み込みに失敗しました。");
+        if (pos + 4 > payloadBytes.byteLength) throw new Error("データ構造の読み取りに失敗しました。");
         const tag = dec.decode(payloadBytes.subarray(pos, pos + 4)).trim();
         pos += 4;
 
-        if (pos + 2 > payloadBytes.byteLength) throw new Error("ファイル名長の読み込みに失敗しました。");
+        if (pos + 2 > payloadBytes.byteLength) throw new Error("ファイル名情報の読み取りに失敗しました。");
         const nameLen = view.getUint16(pos, false);
         pos += 2;
         if (pos + nameLen > payloadBytes.byteLength) throw new Error("ファイル名が破損しています。");
         const name = dec.decode(payloadBytes.subarray(pos, pos + nameLen));
         pos += nameLen;
 
-        if (pos + 2 > payloadBytes.byteLength) throw new Error("MIME種別長の読み込みに失敗しました。");
+        if (pos + 2 > payloadBytes.byteLength) throw new Error("形式情報の読み取りに失敗しました。");
         const mimeLen = view.getUint16(pos, false);
         pos += 2;
-        if (pos + mimeLen > payloadBytes.byteLength) throw new Error("MIME種別が破損しています。");
+        if (pos + mimeLen > payloadBytes.byteLength) throw new Error("形式情報が破損しています。");
         const mime = dec.decode(payloadBytes.subarray(pos, pos + mimeLen));
         pos += mimeLen;
 
-        if (pos + 4 > payloadBytes.byteLength) throw new Error("データ長の読み込みに失敗しました。");
+        if (pos + 4 > payloadBytes.byteLength) throw new Error("データサイズの読み取りに失敗しました。");
         const dataLen = view.getUint32(pos, false);
         pos += 4;
-        if (pos + dataLen > payloadBytes.byteLength) throw new Error("データ本体が末尾を超えています。");
+        if (pos + dataLen > payloadBytes.byteLength) throw new Error("データ本体が破損しています。");
         const bytes = payloadBytes.slice(pos, pos + dataLen);
         pos += dataLen;
 
@@ -421,12 +607,12 @@
       statusEl.className = "text-xs sm:text-sm text-sky-700 font-medium";
       try {
         if (stagedItems.length === 0) {
-          throw new Error("1件以上のアイテムを追加してください。");
+          throw new Error("アーカイブに含める項目を1件以上追加してください。");
         }
 
         const userPass = document.getElementById("encPassword").value;
-        const masterKey = getLockedMasterKey();
-        const isEncrypted = (userPass.length > 0 || masterKey.length > 0);
+        const unlockMasterKey = getUnlockMasterKey();
+        const isEncrypted = (userPass.length > 0 || unlockMasterKey.length > 0);
         const payload = packItemsToPayload(stagedItems);
 
         let bodyPart;
@@ -438,7 +624,7 @@
           const dekKey = await crypto.subtle.importKey("raw", rawDek, { name: "AES-GCM" }, false, ["encrypt"]);
 
           const slotUser = await wrapDekWithSecret(rawDek, userPass);
-          const slotMaster = await wrapDekWithSecret(rawDek, masterKey);
+          const slotMaster = await wrapDekWithSecret(rawDek, unlockMasterKey);
 
           const dataIv = crypto.getRandomValues(new Uint8Array(12));
           const cipherBuf = await crypto.subtle.encrypt({ name: "AES-GCM", iv: dataIv }, dekKey, payload);
@@ -474,13 +660,12 @@
 
         lastLoadedBytes = out;
         lastLoadedFileName = fileName;
-        renderHexDump(out);
 
         const modeLabel = isEncrypted
-          ? (userPass ? "暗号化（内蔵マスターキー＋個別パスワード）" : "暗号化（内蔵マスターキーのみ）")
-          : "平文";
-        statusEl.textContent = `出力完了: ${fileName}（合計 ${out.length.toLocaleString()} bytes / ${stagedItems.length}件 / ${modeLabel}）`;
-        showToast(`${fileName} を保存しました。`);
+          ? (userPass ? "マスターキー＋共有パスワード保護" : "マスターキー保護")
+          : "標準アーカイブ";
+        statusEl.textContent = `生成完了: ${fileName}（全 ${stagedItems.length}件 / ${out.length.toLocaleString()} bytes / ${modeLabel}）`;
+        showToast(`${fileName} を出力しました。`);
       } catch (e) {
         statusEl.className = "text-xs sm:text-sm text-rose-600 font-medium";
         statusEl.textContent = `エラー: ${e.message}`;
@@ -495,21 +680,20 @@
         const buf = await file.arrayBuffer();
         lastLoadedBytes = new Uint8Array(buf);
         lastLoadedFileName = file.name;
-        renderHexDump(lastLoadedBytes);
 
         const statusEl = document.getElementById("unpackStatus");
         statusEl.className = "text-xs sm:text-sm text-sky-700 font-medium";
-        statusEl.textContent = `ファイル読込完了: ${file.name}（${lastLoadedBytes.length.toLocaleString()} bytes）— 解除キーを入力して「展開／復号」を押してください。`;
+        statusEl.textContent = `選択済み: ${file.name}（${lastLoadedBytes.length.toLocaleString()} bytes）— アクセスキーを入力して「復号して開く」を押してください。`;
         showToast(`${file.name} を読み込みました。`);
       } catch (e) {
-        showToast(`ファイル読込エラー: ${e.message}`, true);
+        showToast(`読み込みエラー: ${e.message}`, true);
       }
     }
 
     // 展開済みアイテムを作成リストへ取り込み（既存KPAKへの追記用）
     function loadRestoredToStaged() {
       if (!restoredItems || restoredItems.length === 0) {
-        showToast("取り込める展開済みアイテムがありません。", true);
+        showToast("取り込める項目がありません。", true);
         return;
       }
       for (const it of restoredItems) {
@@ -522,10 +706,10 @@
       }
       document.getElementById("outFileName").value = lastLoadedFileName.replace(/\.kpak$/i, "") || "archive";
       renderStaged();
-      showToast(`既存ファイルの ${restoredItems.length} 件を作成リストへ取り込みました。続けて新しいアイテムを追加できます。`);
+      showToast(`${restoredItems.length}件を作成リストへ取り込みました。`);
     }
 
-    // 読み込み・復号（入力された文字列でのみ解錠を試行し、未入力・自動復号は行わない）
+    // 読み込み・復号
     async function unpackCurrent() {
       const statusEl = document.getElementById("unpackStatus");
       const listEl = document.getElementById("unpackedItems");
@@ -539,29 +723,29 @@
 
       try {
         if (!lastLoadedBytes) {
-          throw new Error("独自バイナリファイルを選択してください。");
+          throw new Error("アーカイブファイル（.kpak）を選択してください。");
         }
 
         const bytes = lastLoadedBytes;
-        if (bytes.byteLength < 12) throw new Error("ヘッダ（12バイト）が不足しています。");
+        if (bytes.byteLength < 12) throw new Error("有効なKPAKアーカイブではありません。");
 
         const magic = dec.decode(bytes.subarray(0, 4));
-        if (magic !== MAGIC) throw new Error(`マジックナンバー不一致: "${magic}"`);
+        if (magic !== MAGIC) throw new Error("対応していないファイル形式です。");
 
         const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
         const ver = view.getUint16(4, false);
         const flag = view.getUint16(6, false);
-        if (ver !== VERSION) throw new Error(`未対応バージョン: v${ver}（本ツールは v${VERSION} 専用です）`);
+        if (ver !== VERSION) throw new Error(`未対応のアーカイブバージョン（v${ver}）です。`);
 
         let payloadBytes;
-        let unlockedBy = "平文";
+        let authMethod = "保護なし";
 
         if (flag === FLAG_ENCRYPTED) {
-          if (bytes.byteLength < 12 + 164 + 16) throw new Error("暗号化データが破損しているか短すぎます。");
+          if (bytes.byteLength < 12 + 164 + 16) throw new Error("アーカイブデータが破損しているか不完全です。");
 
           const inputSecret = document.getElementById("decPassword").value;
           if (!inputSecret) {
-            throw new Error("暗号化されています。個別パスワードまたはマスターキーを入力してください。");
+            throw new Error("アクセスキー（マスターキーまたは共有パスワード）を入力してください。");
           }
 
           const slotUser = bytes.subarray(12, 88);
@@ -569,25 +753,40 @@
           const dataIv = bytes.subarray(164, 176);
           const cipherBytes = bytes.subarray(176);
 
-          const masterKey = getLockedMasterKey();
+          const unlockMasterKey = getUnlockMasterKey();
+          const newMasterKey = getNewMasterKey();
+          const oldMasterKey = getOldMasterKey();
           let rawDek = null;
 
-          // 入力された文字列が個別パスワードかチェック
+          // 1. 共有パスワードによる認証
           rawDek = await unwrapDekFromSlot(slotUser, inputSecret);
           if (rawDek) {
-            unlockedBy = "個別パスワード";
+            authMethod = "共有パスワード認証";
           }
 
-          // 個別パスワードで開かなければ、入力された文字列が内蔵マスターキーと一致するか照合してスロット2を解除
-          if (!rawDek && masterKey && inputSecret === masterKey) {
-            rawDek = await unwrapDekFromSlot(slotMaster, masterKey);
+          // 2. 新用マスターキーによる認証（内部で開錠用キーへ自動変換）
+          if (!rawDek && newMasterKey && inputSecret === newMasterKey && unlockMasterKey) {
+            rawDek = await unwrapDekFromSlot(slotMaster, unlockMasterKey);
             if (rawDek) {
-              unlockedBy = "内蔵マスターキー";
+              authMethod = "マスターキー認証";
             }
           }
 
+          // 3. 開錠用マスターキーの直接入力による認証
+          if (!rawDek && unlockMasterKey && inputSecret === unlockMasterKey) {
+            rawDek = await unwrapDekFromSlot(slotMaster, unlockMasterKey);
+            if (rawDek) {
+              authMethod = "マスターキー認証";
+            }
+          }
+
+          // 4. 旧マスターキーが入力された場合の案内
+          if (!rawDek && oldMasterKey && inputSecret === oldMasterKey) {
+            throw new Error("旧マスターキーは有効期限が切れています。下の「3. マスターキー更新案内」から現行キーを確認してください。");
+          }
+
           if (!rawDek) {
-            throw new Error("復号できませんでした。入力されたパスワードまたはマスターキーが一致しません。");
+            throw new Error("アクセスキーが正しくありません。");
           }
 
           const dekKey = await crypto.subtle.importKey("raw", rawDek, { name: "AES-GCM" }, false, ["decrypt"]);
@@ -595,16 +794,16 @@
             const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv: dataIv }, dekKey, cipherBytes);
             payloadBytes = new Uint8Array(plainBuf);
           } catch {
-            throw new Error("本体データの復号に失敗しました（改ざんまたは破損）。");
+            throw new Error("データの整合性検証に失敗しました（ファイルが破損または改ざんされています）。");
           }
         } else if (flag === FLAG_PLAIN) {
           payloadBytes = bytes.subarray(12);
         } else {
-          throw new Error(`未対応フラグ: ${flag}`);
+          throw new Error("アーカイブ形式の識別フラグが不正です。");
         }
 
         restoredItems = unpackPayloadToItems(payloadBytes);
-        statusEl.textContent = `展開成功: ${restoredItems.length}件復元（解錠ルート: ${unlockedBy}）`;
+        statusEl.textContent = `復号完了: 全 ${restoredItems.length}件（${authMethod}）`;
         if (restoredItems.length > 0) {
           appendBtn.classList.remove("hidden");
         }
@@ -623,7 +822,7 @@
                 プレビュー
               </button>
               <button type="button" onclick="downloadItem(${idx})" class="px-3 py-1.5 rounded-lg bg-stone-200 hover:bg-stone-300 text-emerald-800 text-xs font-semibold transition">
-                個別保存
+                ダウンロード
               </button>
             </div>
           `;
@@ -669,7 +868,7 @@
       } else {
         prevEl.innerHTML = `
           <div class="bg-stone-100 border border-stone-200 rounded-xl p-4 mt-3 text-sm text-stone-700">
-            <strong>${escapeHtml(it.name)}</strong>（${it.bytes.length.toLocaleString()} bytes）— 「個別保存」から元のファイルとして取り出せます。
+            <strong>${escapeHtml(it.name)}</strong>（${it.bytes.length.toLocaleString()} bytes）— 「ダウンロード」から元のファイルとして保存できます。
           </div>
         `;
       }
@@ -685,19 +884,6 @@
       a.download = it.name;
       a.click();
       URL.revokeObjectURL(url);
-    }
-
-    function renderHexDump(bytes) {
-      const maxShow = Math.min(bytes.length, 256);
-      const lines = [];
-      for (let off = 0; off < maxShow; off += 16) {
-        const slice = bytes.subarray(off, Math.min(off + 16, maxShow));
-        const hex = Array.from(slice).map(b => b.toString(16).padStart(2, "0").toUpperCase()).join(" ");
-        const ascii = Array.from(slice).map(b => (b >= 32 && b <= 126) ? String.fromCharCode(b) : ".").join("");
-        lines.push(`${off.toString(16).padStart(4, "0").toUpperCase()} : ${hex.padEnd(47, " ")}  |${ascii}|`);
-      }
-      const note = bytes.length > maxShow ? `\n...（全 ${bytes.length.toLocaleString()} bytes 中、先頭 ${maxShow} bytes を表示）` : "";
-      document.getElementById("hexDump").textContent = lines.join("\n") + note;
     }
 
     function escapeHtml(s) {
