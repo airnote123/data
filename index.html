@@ -179,8 +179,9 @@
     // =========================================================================
     const APP_CONFIG = Object.freeze({
       // --- 1. マスターキー3種設定 ---
-      // [開錠用] 新規発行時の暗号化と、復号時の実際の開錠に使われる内部実鍵
-      UNLOCK_MASTER_KEY: "MK-2026-UNLOCK-MASTER-KEY-PE6M379C",
+      // [開錠用（Base64形式）] 新規発行時の暗号化と、復号時の実際の開錠に使われる内部実鍵
+      // 元文字列: "MK-2026-UNLOCK-MASTER-KEY-PE6M379C"
+      UNLOCK_MASTER_KEY_B64: "TUstMjAyNi1VTkxPQ0stTUFTVEVSLUtFWS1QRTZNMzc5Qw==",
 
       // [旧用] 新用キーへの照会（取得窓口）専用キー（ファイル復号自体は不可）
       OLD_MASTER_KEY: "MK-2026-ver1-MASTER-KEY-B9NU88TA",
@@ -201,9 +202,9 @@
       // 通知種別: "info"（青系） / "warning"（黄・琥珀系） / "important"（赤系）
       NOTICE_TYPE: "important",
       // お知らせタイトル
-      NOTICE_TITLE: "2026年12月 マスターキー更新のお知らせ",
+      NOTICE_TITLE: "2026年12月度 マスターキー更新のお知らせ",
       // お知らせ本文（改行可）
-      NOTICE_BODY: "12/1より、マスターキーが更新されました。旧マスターキーをお持ちの方は、ページ下部の「3. マスターキー更新案内」から12/15まで現行キーをご確認いただけます。12/15以降は旧キーによる現行キーは確認できませんのでご注意ください。"
+      NOTICE_BODY: "マスターキーが更新されました。旧マスターキーをお持ちの方は、ページ下部の「3. マスターキー更新案内」から現行キーをご確認いただけます。但し有効期限以内にご確認をお願いします。"
     });
 
     // 独自バイナリ仕様定数
@@ -359,9 +360,17 @@
       }, 3500);
     }
 
-    // 1. 開錠用マスターキー取得
+    // 1. 開錠用マスターキー取得（Base64からUTF-8文字列へデコード）
     function getUnlockMasterKey() {
-      return (APP_CONFIG.UNLOCK_MASTER_KEY || "").trim();
+      const b64 = (APP_CONFIG.UNLOCK_MASTER_KEY_B64 || "").trim();
+      if (!b64) return "";
+      try {
+        const binStr = atob(b64);
+        const bytes = Uint8Array.from(binStr, c => c.charCodeAt(0));
+        return dec.decode(bytes).trim();
+      } catch {
+        return "";
+      }
     }
 
     // 2. 旧用マスターキー取得
