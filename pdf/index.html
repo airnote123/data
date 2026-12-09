@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+  <title>PDF N-up ピッタリ面付けツール</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- pdf-lib (ブラウザ内PDF処理) -->
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <!-- Google Fonts: Inter & Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans JP', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            }
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col selection:bg-brand-100 selection:text-brand-700">
+
+  <!-- ヘッダー -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm">
+          <!-- アイコン SVG -->
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900">PDF N-up ピッタリ面付け</h1>
+          <p class="text-xs text-slate-500 hidden sm:block">原寸ピッタリ拡大・複数PDF結合・完全ローカル処理</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-full">
+        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+        サーバー送信なし（端末内完結）
+      </div>
+    </div>
+  </header>
+
+  <!-- メインコンテンツ -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+    
+    <!-- 通知メッセージボックス（alertの代替） -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+      
+      <!-- 左カラム：ファイル選択＆面付け設定 (7/12) -->
+      <div class="lg:col-span-7 space-y-6">
+        
+        <!-- 1. PDFファイルアップロードエリア -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-brand-100 text-brand-700 text-xs font-bold flex items-center justify-center">1</span>
+              PDFファイルを選択（複数結合可）
+            </h2>
+            <button id="clear-files-btn" type="button" class="hidden text-xs font-medium text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-3 py-1.5 rounded-lg transition">
+              すべてクリア
+            </button>
+          </div>
+
+          <!-- ドロップゾーン（iPadのタッチにも押しやすい大きめ設計） -->
+          <div id="drop-zone" class="border-2 border-dashed border-slate-300 hover:border-brand-500 bg-slate-50/70 hover:bg-brand-50/40 rounded-2xl p-6 sm:p-8 text-center cursor-pointer transition-all duration-200 active:scale-[0.99]">
+            <input id="file-input" type="file" accept="application/pdf" multiple class="hidden">
+            <div class="w-12 h-12 rounded-2xl bg-white shadow-sm border border-slate-200 text-brand-600 flex items-center justify-center mx-auto mb-3">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path>
+              </svg>
+            </div>
+            <p class="text-sm sm:text-base font-semibold text-slate-800">タップしてPDFを選択、またはここにドロップ</p>
+            <p class="text-xs text-slate-500 mt-1">複数のPDFを選ぶと順番通りに結合してから割り付けます</p>
+          </div>
+
+          <!-- 読み込み済みファイルリスト -->
+          <div id="file-list-container" class="hidden mt-4 space-y-2">
+            <div class="flex items-center justify-between text-xs text-slate-500 px-1">
+              <span>読み込みファイル（結合順）</span>
+              <span id="total-pages-badge" class="font-semibold text-brand-700 bg-brand-50 px-2.5 py-0.5 rounded-full">計 0 ページ</span>
+            </div>
+            <ul id="file-list" class="space-y-2 max-h-56 overflow-y-auto pr-1"></ul>
+          </div>
+        </section>
+
+        <!-- 2. グリッド（列 × 行）レイアウト設定 -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+          <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2 mb-4">
+            <span class="w-6 h-6 rounded-full bg-brand-100 text-brand-700 text-xs font-bold flex items-center justify-center">2</span>
+            グリッド分割（列 × 行）
+          </h2>
+
+          <!-- プリセットボタン群 -->
+          <div class="grid grid-cols-4 sm:grid-cols-7 gap-2 mb-5" id="preset-buttons">
+            <button type="button" data-cols="2" data-rows="1" class="preset-btn active-preset py-3 px-2 rounded-xl border text-center transition font-semibold text-sm flex flex-col items-center justify-center gap-1">
+              <span>2×1</span>
+              <span class="text-[10px] font-normal opacity-80">横2面</span>
+            </button>
+            <button type="button" data-cols="1" data-rows="2" class="preset-btn py-3 px-2 rounded-xl border text-center transition font-semibold text-sm flex flex-col items-center justify-center gap-1">
+              <span>1×2</span>
+              <span class="text-[10px] font-normal opacity-80">縦2面</span>
+            </button>
+            <button type="button" data-cols="2" data-rows="2" class="preset-btn py-3 px-2 rounded-xl border text-center transition font-semibold text-sm flex flex-col items-center justify-center gap-1">
+              <span>2×2</span>
+              <span class="text-[10px] font-normal opacity-80">4面</span>
+            </button>
+            <button type="button" data-cols="3" data-rows="1" class="preset-btn py-3 px-2 rounded-xl border text-center transition font-semibold text-sm flex flex-col items-center justify-center gap-1">
+              <span>3×1</span>
+              <span class="text-[10px] font-normal opacity-80">横3面</span>
+            </button>
+            <button type="button" data-cols="1" data-rows="3" class="preset-btn py-3 px-2 rounded-xl border text-center transition font-semibold text-sm flex flex-col items-center justify-center gap-1">
+              <span>1×3</span>
+              <span class="text-[10px] font-normal opacity-80">縦3面</span>
+            </button>
+            <button type="button" data-cols="3" data-rows="3" class="preset-btn py-3 px-2 rounded-xl border text-center transition font-semibold text-sm flex flex-col items-center justify-center gap-1">
+              <span>3×3</span>
+              <span class="text-[10px] font-normal opacity-80">9面</span>
+            </button>
+            <button type="button" data-cols="4" data-rows="4" class="preset-btn col-span-2 sm:col-span-1 py-3 px-2 rounded-xl border text-center transition font-semibold text-sm flex flex-col items-center justify-center gap-1">
+              <span>4×4</span>
+              <span class="text-[10px] font-normal opacity-80">16面</span>
+            </button>
+          </div>
+
+          <!-- カスタム列数・行数入力 -->
+          <div class="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+            <div>
+              <label for="cols-input" class="block text-xs font-semibold text-slate-600 mb-1.5">横の列数 (Columns: 1〜8)</label>
+              <div class="flex items-center gap-2">
+                <button type="button" id="cols-dec" class="w-11 h-11 rounded-xl bg-white border border-slate-300 font-bold text-lg text-slate-700 hover:bg-slate-100 active:scale-95 transition">−</button>
+                <input id="cols-input" type="number" min="1" max="8" value="2" class="w-full h-11 text-center font-bold text-base bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <button type="button" id="cols-inc" class="w-11 h-11 rounded-xl bg-white border border-slate-300 font-bold text-lg text-slate-700 hover:bg-slate-100 active:scale-95 transition">＋</button>
+              </div>
+            </div>
+            <div>
+              <label for="rows-input" class="block text-xs font-semibold text-slate-600 mb-1.5">縦の行数 (Rows: 1〜8)</label>
+              <div class="flex items-center gap-2">
+                <button type="button" id="rows-dec" class="w-11 h-11 rounded-xl bg-white border border-slate-300 font-bold text-lg text-slate-700 hover:bg-slate-100 active:scale-95 transition">−</button>
+                <input id="rows-input" type="number" min="1" max="8" value="1" class="w-full h-11 text-center font-bold text-base bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <button type="button" id="rows-inc" class="w-11 h-11 rounded-xl bg-white border border-slate-300 font-bold text-lg text-slate-700 hover:bg-slate-100 active:scale-95 transition">＋</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. 用紙サイズモード（最重要：ピッタリ拡大 vs 定型縮小） -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+          <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2 mb-4">
+            <span class="w-6 h-6 rounded-full bg-brand-100 text-brand-700 text-xs font-bold flex items-center justify-center">3</span>
+            出力用紙サイズと拡大・縮小モード
+          </h2>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+            <!-- ピッタリモード（デフォルト） -->
+            <label class="relative flex items-start gap-3 p-4 rounded-xl border-2 cursor-pointer transition-all bg-brand-50/40 border-brand-600" id="mode-exact-card">
+              <input type="radio" name="size-mode" value="exact" checked class="mt-1 w-4 h-4 text-brand-600 focus:ring-brand-500">
+              <div>
+                <div class="flex items-center gap-1.5">
+                  <span class="font-bold text-sm text-slate-900">元サイズ × 列・行にピッタリ</span>
+                  <span class="text-[10px] font-bold bg-brand-600 text-white px-2 py-0.5 rounded-full">推奨</span>
+                </div>
+                <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+                  100%等倍で余白ゼロ配置。出力用紙自体を「幅×列数, 高さ×行数」に自動拡張します。
+                </p>
+              </div>
+            </label>
+
+            <!-- 標準用紙フィットモード -->
+            <label class="relative flex items-start gap-3 p-4 rounded-xl border-2 cursor-pointer transition-all bg-white border-slate-200 hover:border-slate-300" id="mode-fit-card">
+              <input type="radio" name="size-mode" value="fit" class="mt-1 w-4 h-4 text-brand-600 focus:ring-brand-500">
+              <div>
+                <span class="font-bold text-sm text-slate-900 block">定型用紙に縮小フィット</span>
+                <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+                  A4・B4などの指定用紙サイズに収まるように各ページを縮小して割り付けます。
+                </p>
+              </div>
+            </label>
+          </div>
+
+          <!-- 定型用紙選択パネル（fitモード時のみ表示） -->
+          <div id="fit-options-panel" class="hidden bg-slate-50 p-4 rounded-xl border border-slate-200 mb-4 space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="paper-size-select" class="block text-xs font-semibold text-slate-600 mb-1">出力用紙サイズ</label>
+                <select id="paper-size-select" class="w-full h-11 px-3 bg-white border border-slate-300 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500">
+                  <option value="A4">A4 (210 × 297 mm)</option>
+                  <option value="B4">B4 (257 × 364 mm)</option>
+                  <option value="A3">A3 (297 × 420 mm)</option>
+                  <option value="B5">B5 (182 × 257 mm)</option>
+                  <option value="LETTER">Letter (215.9 × 279.4 mm)</option>
+                </select>
+              </div>
+              <div>
+                <label for="paper-orient-select" class="block text-xs font-semibold text-slate-600 mb-1">用紙の向き</label>
+                <select id="paper-orient-select" class="w-full h-11 px-3 bg-white border border-slate-300 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500">
+                  <option value="auto">自動（グリッド比に合わせる）</option>
+                  <option value="portrait">縦向き (Portrait)</option>
+                  <option value="landscape">横向き (Landscape)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- 余白・枠線・回転・配置方向オプション -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+            <!-- 配置順序 -->
+            <div>
+              <label for="order-select" class="block text-xs font-semibold text-slate-600 mb-1.5">配置順序（ページ送り方向）</label>
+              <select id="order-select" class="w-full h-11 px-3 bg-white border border-slate-300 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <option value="ltr-ttb">左 → 右、上 → 下（Z順 / 横書き）</option>
+                <option value="rtl-ttb">右 → 左、上 → 下（逆Z順 / 縦書き・右綴じ）</option>
+                <option value="ttb-ltr">上 → 下、左 → 右（N順）</option>
+                <option value="ttb-rtl">上 → 下、右 → 左（逆N順）</option>
+              </select>
+            </div>
+
+            <!-- ページ回転 -->
+            <div>
+              <label for="rotate-select" class="block text-xs font-semibold text-slate-600 mb-1.5">各ページの回転</label>
+              <select id="rotate-select" class="w-full h-11 px-3 bg-white border border-slate-300 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <option value="0">回転なし (0°)</option>
+                <option value="90">時計回りに 90°</option>
+                <option value="180">上下反転 180°</option>
+                <option value="270">反時計回りに 90° (270°)</option>
+              </select>
+            </div>
+
+            <!-- 余白設定 (mm) -->
+            <div>
+              <label for="margin-input" class="block text-xs font-semibold text-slate-600 mb-1.5">外周・ページ間余白 (mm)</label>
+              <div class="flex items-center gap-2">
+                <input id="margin-input" type="number" min="0" max="50" step="0.5" value="0" class="w-full h-11 px-3 bg-white border border-slate-300 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <span class="text-xs font-medium text-slate-500 whitespace-nowrap">mm（0でピッタリ）</span>
+              </div>
+            </div>
+
+            <!-- 補助線・枠線 -->
+            <div class="flex flex-col justify-end">
+              <label class="flex items-center gap-3 h-11 px-3.5 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-100 transition">
+                <input id="border-checkbox" type="checkbox" class="w-4 h-4 text-brand-600 rounded focus:ring-brand-500">
+                <span class="text-sm font-medium text-slate-700">切り取り補助線（薄い枠線）を描画</span>
+              </label>
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- 右カラム：リアルタイムプレビュー＆実行 (5/12) -->
+      <div class="lg:col-span-5 space-y-6 lg:sticky lg:top-24">
+        
+        <!-- リアルタイム・レイアウトプレビューカード -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-base font-bold text-slate-900">レイアウト＆出力サイズ予測</h2>
+            <span id="nup-badge" class="text-xs font-bold bg-slate-900 text-white px-2.5 py-1 rounded-lg">2-up (2×1)</span>
+          </div>
+
+          <!-- ビジュアルプレビューキャンバス枠 -->
+          <div class="bg-slate-100 rounded-xl border border-slate-200/90 p-4 flex items-center justify-center min-h-[240px] sm:min-h-[270px] relative overflow-hidden">
+            <div id="visual-sheet" class="bg-white shadow-md border border-slate-300 transition-all duration-300 grid gap-0 p-0 relative" style="width: 240px; height: 170px;">
+              <!-- JSでセルを動的生成 -->
+            </div>
+          </div>
+
+          <!-- 寸法詳細スペック表 -->
+          <div class="mt-4 bg-slate-50 rounded-xl border border-slate-200/80 p-3.5 space-y-2.5 text-xs">
+            <div class="flex justify-between items-center border-b border-slate-200/70 pb-2">
+              <span class="text-slate-500">入力1ページ基準サイズ</span>
+              <span id="input-dim-text" class="font-semibold text-slate-800">未選択（仮: A4 210 × 297 mm）</span>
+            </div>
+            <div class="flex justify-between items-center border-b border-slate-200/70 pb-2">
+              <span class="text-slate-500 font-medium">出力1ページ寸法 (mm)</span>
+              <span id="output-mm-text" class="font-bold text-brand-700 text-sm">420.0 × 297.0 mm</span>
+            </div>
+            <div class="flex justify-between items-center border-b border-slate-200/70 pb-2">
+              <span class="text-slate-500">近い定型用紙サイズ</span>
+              <span id="closest-paper-text" class="font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">A3 横 にピッタリ一致</span>
+            </div>
+            <div class="flex justify-between items-center">
+              <span class="text-slate-500">出力ページ数</span>
+              <span id="output-pages-text" class="font-semibold text-slate-800">- ページ</span>
+            </div>
+          </div>
+
+          <!-- 生成実行ボタン -->
+          <div class="mt-5">
+            <button id="generate-btn" type="button" disabled class="w-full py-4 px-6 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-base shadow-md hover:shadow-lg active:scale-[0.99] transition-all flex items-center justify-center gap-2">
+              <svg id="generate-icon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+              </svg>
+              <svg id="loading-spinner" class="hidden animate-spin w-5 h-5 text-white" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+              </svg>
+              <span id="generate-btn-text">PDFを選択してください</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- 生成結果プレビュー＆ダウンロードカード（完了後に表示） -->
+        <section id="result-section" class="hidden bg-white rounded-2xl shadow-md border-2 border-emerald-500 p-5 sm:p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-7 h-7 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path>
+                </svg>
+              </span>
+              <h3 class="font-bold text-slate-900">面付けPDFが完成しました</h3>
+            </div>
+            <span id="result-size-badge" class="text-xs font-medium text-slate-500">0 KB</span>
+          </div>
+
+          <!-- アクションボタン群（ダウンロード / 別タブで開く / 共有） -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <a id="download-link" href="#" download="nup-output.pdf" class="py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm text-center shadow-sm active:scale-[0.99] transition flex items-center justify-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+              </svg>
+              PDFをダウンロード
+            </a>
+            <button id="open-tab-btn" type="button" class="py-3.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm text-center active:scale-[0.99] transition flex items-center justify-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path>
+              </svg>
+              別タブ / 共有で開く
+            </button>
+          </div>
+
+          <!-- インラインPDFプレビュー -->
+          <div class="rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
+            <iframe id="pdf-preview-frame" class="w-full h-72 sm:h-80" title="生成されたPDFのプレビュー"></iframe>
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </main>
+
+  <style>
+    /* プリセットボタンの選択状態 */
+    .preset-btn {
+      background-color: #ffffff;
+      border-color: #e2e8f0;
+      color: #334155;
+    }
+    .preset-btn:hover {
+      border-color: #6366f1;
+      background-color: #eef2ff;
+    }
+    .preset-btn.active-preset {
+      background-color: #4f46e5;
+      border-color: #4f46e5;
+      color: #ffffff;
+      box-shadow: 0 4px 6px -1px rgba(79, 70, 229, 0.25);
+    }
+  </style>
+
+  <script>
+    /**
+     * PDF N-up ピッタリ面付けツール メインロジック
+     * pdf-lib を用いてクライアントサイドのみでPDF結合・サイズ計算・面付けを実行します。
+     */
+    const { PDFDocument, rgb, degrees } = PDFLib;
+
+    // 定数: 1 point = 25.4 / 72 mm
+    const PT_TO_MM = 25.4 / 72;
+    const MM_TO_PT = 72 / 25.4;
+
+    // 標準用紙サイズ定義 (mm)
+    const STANDARD_PAPERS_MM = {
+      A5: { w: 148, h: 210 },
+      A4: { w: 210, h: 297 },
+      A3: { w: 297, h: 420 },
+      A2: { w: 420, h: 594 },
+      A1: { w: 594, h: 841 },
+      B5: { w: 182, h: 257 },
+      B4: { w: 257, h: 364 },
+      B3: { w: 364, h: 515 },
+      B2: { w: 515, h: 728 },
+      LETTER: { w: 215.9, h: 279.4 }
+    };
+
+    // アプリケーション状態管理
+    const state = {
+      files: [], // { id, name, arrayBuffer, pageCount, firstPageSize: { width, height } }
+      cols: 2,
+      rows: 1,
+      sizeMode: 'exact', // 'exact' (ピッタリ) | 'fit' (定型用紙縮小フィット)
+      paperSize: 'A4',
+      paperOrient: 'auto',
+      order: 'ltr-ttb',
+      rotate: 0,
+      marginMm: 0,
+      drawBorder: false,
+      outputBlobUrl: null
+    };
+
+    // DOM要素のキャッシュ
+    const el = {
+      dropZone: document.getElementById('drop-zone'),
+      fileInput: document.getElementById('file-input'),
+      fileListContainer: document.getElementById('file-list-container'),
+      fileList: document.getElementById('file-list'),
+      totalPagesBadge: document.getElementById('total-pages-badge'),
+      clearFilesBtn: document.getElementById('clear-files-btn'),
+      presetBtns: document.querySelectorAll('.preset-btn'),
+      colsInput: document.getElementById('cols-input'),
+      rowsInput: document.getElementById('rows-input'),
+      colsDec: document.getElementById('cols-dec'),
+      colsInc: document.getElementById('cols-inc'),
+      rowsDec: document.getElementById('rows-dec'),
+      rowsInc: document.getElementById('rows-inc'),
+      sizeModeRadios: document.querySelectorAll('input[name="size-mode"]'),
+      modeExactCard: document.getElementById('mode-exact-card'),
+      modeFitCard: document.getElementById('mode-fit-card'),
+      fitOptionsPanel: document.getElementById('fit-options-panel'),
+      paperSizeSelect: document.getElementById('paper-size-select'),
+      paperOrientSelect: document.getElementById('paper-orient-select'),
+      orderSelect: document.getElementById('order-select'),
+      rotateSelect: document.getElementById('rotate-select'),
+      marginInput: document.getElementById('margin-input'),
+      borderCheckbox: document.getElementById('border-checkbox'),
+      nupBadge: document.getElementById('nup-badge'),
+      visualSheet: document.getElementById('visual-sheet'),
+      inputDimText: document.getElementById('input-dim-text'),
+      outputMmText: document.getElementById('output-mm-text'),
+      closestPaperText: document.getElementById('closest-paper-text'),
+      outputPagesText: document.getElementById('output-pages-text'),
+      generateBtn: document.getElementById('generate-btn'),
+      generateBtnText: document.getElementById('generate-btn-text'),
+      generateIcon: document.getElementById('generate-icon'),
+      loadingSpinner: document.getElementById('loading-spinner'),
+      resultSection: document.getElementById('result-section'),
+      resultSizeBadge: document.getElementById('result-size-badge'),
+      downloadLink: document.getElementById('download-link'),
+      openTabBtn: document.getElementById('open-tab-btn'),
+      pdfPreviewFrame: document.getElementById('pdf-preview-frame'),
+      toastContainer: document.getElementById('toast-container')
+    };
+
+    /**
+     * トースト通知を表示（alertの代わり）
+     */
+    function showToast(message, type = 'info') {
+      const colors = {
+        info: 'bg-slate-800 text-white',
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white'
+      };
+      const toast = document.createElement('div');
+      toast.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center justify-between gap-3 transition-all duration-300 pointer-events-auto`;
+      toast.textContent = message;
+      el.toastContainer.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3500);
+    }
+
+    /**
+     * 入力ファイルの処理（複数PDF読み込み・ページ数と1ページ目寸法の取得）
+     */
+    async function handleFiles(fileListObj) {
+      const pdfFiles = Array.from(fileListObj).filter(f => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
+      if (pdfFiles.length === 0) {
+        showToast('PDFファイルを選択してください。', 'error');
+        return;
+      }
+
+      for (const file of pdfFiles) {
+        try {
+          const arrayBuffer = await file.arrayBuffer();
+          const pdfDoc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
+          const pageCount = pdfDoc.getPageCount();
+          if (pageCount === 0) continue;
+
+          const firstPage = pdfDoc.getPage(0);
+          // ページ自体の回転角を考慮した実効サイズを取得
+          const rot = firstPage.getRotation().angle % 360;
+          const rawSize = firstPage.getSize();
+          const effWidth = (rot === 90 || rot === 270) ? rawSize.height : rawSize.width;
+          const effHeight = (rot === 90 || rot === 270) ? rawSize.width : rawSize.height;
+
+          state.files.push({
+            id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+            name: file.name,
+            arrayBuffer,
+            pageCount,
+            firstPageSize: { width: effWidth, height: effHeight }
+          });
+        } catch (err) {
+          console.error(err);
+          showToast(`「${file.name}」の読み込みに失敗しました。暗号化されている可能性があります。`, 'error');
+        }
+      }
+
+      renderFileList();
+      updatePreview();
+      showToast(`${pdfFiles.length}件のPDFを追加しました。`, 'success');
+    }
+
+    /**
+     * ファイルリストUIの描画と並べ替え・削除
+     */
+    function renderFileList() {
+      const totalPages = state.files.reduce((sum, f) => sum + f.pageCount, 0);
+
+      if (state.files.length === 0) {
+        el.fileListContainer.classList.add('hidden');
+        el.clearFilesBtn.classList.add('hidden');
+        el.generateBtn.disabled = true;
+        el.generateBtnText.textContent = 'PDFを選択してください';
+        return;
+      }
+
+      el.fileListContainer.classList.remove('hidden');
+      el.clearFilesBtn.classList.remove('hidden');
+      el.totalPagesBadge.textContent = `計 ${totalPages} ページ`;
+      el.generateBtn.disabled = false;
+      el.generateBtnText.textContent = `面付けPDFを生成する（全${totalPages}ページ）`;
+
+      el.fileList.innerHTML = '';
+      state.files.forEach((file, index) => {
+        const wMm = (file.firstPageSize.width * PT_TO_MM).toFixed(0);
+        const hMm = (file.firstPageSize.height * PT_TO_MM).toFixed(0);
+
+        const li = document.createElement('li');
+        li.className = 'flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm';
+        li.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-6 h-6 rounded-lg bg-brand-100 text-brand-700 font-bold text-xs flex items-center justify-center shrink-0">${index + 1}</span>
+            <div class="truncate">
+              <p class="font-semibold text-slate-800 truncate">${escapeHtml(file.name)}</p>
+              <p class="text-[11px] text-slate-500">${file.pageCount}ページ ・ ${wMm}×${hMm}mm</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" data-action="up" data-idx="${index}" ${index === 0 ? 'disabled' : ''} class="p-1.5 rounded-lg hover:bg-slate-200 disabled:opacity-30 text-slate-600" title="上へ">▲</button>
+            <button type="button" data-action="down" data-idx="${index}" ${index === state.files.length - 1 ? 'disabled' : ''} class="p-1.5 rounded-lg hover:bg-slate-200 disabled:opacity-30 text-slate-600" title="下へ">▼</button>
+            <button type="button" data-action="remove" data-idx="${index}" class="p-1.5 rounded-lg hover:bg-rose-100 text-rose-600" title="削除">✕</button>
+          </div>
+        `;
+        el.fileList.appendChild(li);
+      });
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    /**
+     * グリッド内の配置インデックス順序を計算
+     * 戻り値: スロットごとの「何番目の入力ページが入るか(0始まり)」の配列（長さ cols * rows）
+     * gridIndex = row * cols + col (row: 0が上端, col: 0が左端)
+     */
+    function getPlacementMapping(cols, rows, order) {
+      const total = cols * rows;
+      const slots = new Array(total).fill(0);
+      let seq = 0;
+
+      if (order === 'ltr-ttb') {
+        // 左→右、上→下 (Z順)
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            slots[r * cols + c] = seq++;
+          }
+        }
+      } else if (order === 'rtl-ttb') {
+        // 右→左、上→下 (逆Z順: 縦書き・右綴じ向け)
+        for (let r = 0; r < rows; r++) {
+          for (let c = cols - 1; c >= 0; c--) {
+            slots[r * cols + c] = seq++;
+          }
+        }
+      } else if (order === 'ttb-ltr') {
+        // 上→下、左→右 (N順)
+        for (let c = 0; c < cols; c++) {
+          for (let r = 0; r < rows; r++) {
+            slots[r * cols + c] = seq++;
+          }
+        }
+      } else if (order === 'ttb-rtl') {
+        // 上→下、右→左 (逆N順)
+        for (let c = cols - 1; c >= 0; c--) {
+          for (let r = 0; r < rows; r++) {
+            slots[r * cols + c] = seq++;
+          }
+        }
+      }
+      return slots;
+    }
+
+    /**
+     * 寸法(mm)から最も近い定型用紙サイズを判定
+     */
+    function detectClosestPaper(wMm, hMm) {
+      const minSide = Math.min(wMm, hMm);
+      const maxSide = Math.max(wMm, hMm);
+      const orientStr = wMm > hMm ? '横' : (wMm < hMm ? '縦' : '正方形');
+
+      let bestName = '';
+      let bestDiff = Infinity;
+
+      for (const [name, dim] of Object.entries(STANDARD_PAPERS_MM)) {
+        const diff = Math.abs(dim.w - minSide) + Math.abs(dim.h - maxSide);
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          bestName = name;
+        }
+      }
+
+      if (bestDiff <= 4.0) {
+        return `${bestName} ${orientStr} にピッタリ一致`;
+      } else if (bestDiff <= 25.0) {
+        return `${bestName} ${orientStr} に近いサイズ`;
+      } else {
+        const ratioW = (wMm / 210).toFixed(1);
+        return `カスタム大判サイズ（${orientStr}）`;
+      }
+    }
+
+    /**
+     * 現在の設定に基づいて出力ページ寸法(pt)とセル寸法を計算する
+     */
+    function calculateDimensions() {
+      // 基準となる入力1ページサイズ (pt)。未選択時はA4縦を仮定
+      let baseW = STANDARD_PAPERS_MM.A4.w * MM_TO_PT;
+      let baseH = STANDARD_PAPERS_MM.A4.h * MM_TO_PT;
+      let hasFile = false;
+
+      if (state.files.length > 0) {
+        baseW = state.files[0].firstPageSize.width;
+        baseH = state.files[0].firstPageSize.height;
+        hasFile = true;
+      }
+
+      // ページ回転(90度/270度)適用後の1セル基準サイズ
+      const isRotated90 = (state.rotate === 90 || state.rotate === 270);
+      const cellSrcW = isRotated90 ? baseH : baseW;
+      const cellSrcH = isRotated90 ? baseW : baseH;
+
+      const marginPt = Math.max(0, state.marginMm) * MM_TO_PT;
+      let outW, outH;
+
+      if (state.sizeMode === 'exact') {
+        // 【最重要】元ページサイズ × 列数・行数に100%等倍でピッタリ合わせる
+        // 余白が指定された場合はその分だけ外周＋セル間を加算して100%等倍を維持
+        outW = cellSrcW * state.cols + marginPt * (state.cols + 1);
+        outH = cellSrcH * state.rows + marginPt * (state.rows + 1);
+      } else {
+        // 定型用紙に縮小フィット
+        const pDim = STANDARD_PAPERS_MM[state.paperSize] || STANDARD_PAPERS_MM.A4;
+        let pW = pDim.w * MM_TO_PT;
+        let pH = pDim.h * MM_TO_PT;
+
+        if (state.paperOrient === 'landscape') {
+          [pW, pH] = [Math.max(pW, pH), Math.min(pW, pH)];
+        } else if (state.paperOrient === 'portrait') {
+          [pW, pH] = [Math.min(pW, pH), Math.max(pW, pH)];
+        } else {
+          // auto: グリッド全体の縦横比に合わせて自動回転
+          const gridRatio = (cellSrcW * state.cols) / (cellSrcH * state.rows);
+          if (gridRatio > 1.05) {
+            [pW, pH] = [Math.max(pW, pH), Math.min(pW, pH)];
+          } else {
+            [pW, pH] = [Math.min(pW, pH), Math.max(pW, pH)];
+          }
+        }
+        outW = pW;
+        outH = pH;
+      }
+
+      return {
+        hasFile,
+        baseW,
+        baseH,
+        cellSrcW,
+        cellSrcH,
+        outW,
+        outH,
+        marginPt
+      };
+    }
+
+    /**
+     * リアルタイムプレビューとスペック表示の更新
+     */
+    function updatePreview() {
+      const dims = calculateDimensions();
+      const totalInPages = state.files.reduce((sum, f) => sum + f.pageCount, 0);
+      const perSheet = state.cols * state.rows;
+      const totalOutPages = totalInPages > 0 ? Math.ceil(totalInPages / perSheet) : 0;
+
+      // バッジ更新
+      el.nupBadge.textContent = `${perSheet}-up (${state.cols}×${state.rows})`;
+
+      // 入力サイズ表示
+      const inWMm = (dims.baseW * PT_TO_MM).toFixed(1);
+      const inHMm = (dims.baseH * PT_TO_MM).toFixed(1);
+      el.inputDimText.textContent = dims.hasFile
+        ? `${inWMm} × ${inHMm} mm`
+        : `未選択（仮: A4 ${inWMm} × ${inHMm} mm）`;
+
+      // 出力サイズ表示
+      const outWMm = dims.outW * PT_TO_MM;
+      const outHMm = dims.outH * PT_TO_MM;
+      el.outputMmText.textContent = `${outWMm.toFixed(1)} × ${outHMm.toFixed(1)} mm`;
+      el.closestPaperText.textContent = detectClosestPaper(outWMm, outHMm);
+      el.outputPagesText.textContent = totalInPages > 0
+        ? `${totalInPages} ページ → ${totalOutPages} 枚に集約`
+        : `- ページ`;
+
+      // ビジュアルシートのアスペクト比調整（最大幅250px, 最大高210px内に収める）
+      const maxBoxW = 250;
+      const maxBoxH = 210;
+      const aspect = dims.outW / dims.outH;
+      let visW, visH;
+      if (aspect >= maxBoxW / maxBoxH) {
+        visW = maxBoxW;
+        visH = Math.max(48, maxBoxW / aspect);
+      } else {
+        visH = maxBoxH;
+        visW = Math.max(48, maxBoxH * aspect);
+      }
+
+      el.visualSheet.style.width = `${visW}px`;
+      el.visualSheet.style.height = `${visH}px`;
+      el.visualSheet.style.gridTemplateColumns = `repeat(${state.cols}, minmax(0, 1fr))`;
+      el.visualSheet.style.gridTemplateRows = `repeat(${state.rows}, minmax(0, 1fr))`;
+
+      const gapPx = state.marginMm > 0 ? Math.min(6, Math.max(2, state.marginMm * 0.4)) : 0;
+      el.visualSheet.style.gap = `${gapPx}px`;
+      el.visualSheet.style.padding = `${gapPx}px`;
+
+      // セル番号の描画
+      const mapping = getPlacementMapping(state.cols, state.rows, state.order);
+      el.visualSheet.innerHTML = '';
+
+      mapping.forEach((pageOrderIdx) => {
+        const cell = document.createElement('div');
+        const isFirst = pageOrderIdx === 0;
+        cell.className = `flex flex-col items-center justify-center border border-dashed ${
+          isFirst ? 'bg-brand-50/90 border-brand-400 text-brand-700' : 'bg-slate-50/70 border-slate-300 text-slate-600'
+        } select-none overflow-hidden`;
+
+        const numSpan = document.createElement('span');
+        numSpan.className = 'font-bold text-xs sm:text-sm leading-none';
+        numSpan.textContent = `P.${pageOrderIdx + 1}`;
+        cell.appendChild(numSpan);
+
+        if (state.rotate !== 0 && perSheet <= 9) {
+          const rotSpan = document.createElement('span');
+          rotSpan.className = 'text-[9px] opacity-75 mt-0.5';
+          rotSpan.textContent = `↻${state.rotate}°`;
+          cell.appendChild(rotSpan);
+        }
+
+        el.visualSheet.appendChild(cell);
+      });
+    }
+
+    /**
+     * PDF N-up 生成メイン処理
+     */
+    async function generateNupPdf() {
+      if (state.files.length === 0) return;
+
+      // UIローディング状態
+      el.generateBtn.disabled = true;
+      el.generateIcon.classList.add('hidden');
+      el.loadingSpinner.classList.remove('hidden');
+      el.generateBtnText.textContent = '面付け処理中...';
+
+      // UI描画更新を待つ
+      await new Promise(r => setTimeout(r, 40));
+
+      try {
+        const outPdf = await PDFDocument.create();
+        const dims = calculateDimensions();
+        const { outW, outH, marginPt } = dims;
+        const cols = state.cols;
+        const rows = state.rows;
+        const perSheet = cols * rows;
+        const mapping = getPlacementMapping(cols, rows, state.order);
+
+        // 1スロットあたりの利用可能領域サイズ (pt)
+        const slotW = (outW - marginPt * (cols + 1)) / cols;
+        const slotH = (outH - marginPt * (rows + 1)) / rows;
+
+        // すべての入力PDFから全ページをフラットな配列に収集し、一括埋め込み準備
+        const allEmbeddedPages = [];
+        for (const fileItem of state.files) {
+          const srcDoc = await PDFDocument.load(fileItem.arrayBuffer, { ignoreEncryption: true });
+          const indices = srcDoc.getPageIndices();
+          const embedded = await outPdf.embedPages(srcDoc.getPages());
+          for (let i = 0; i < embedded.length; i++) {
+            const origPage = srcDoc.getPage(indices[i]);
+            const origRot = origPage.getRotation().angle % 360;
+            allEmbeddedPages.push({
+              embeddedPage: embedded[i],
+              origRot
+            });
+          }
+        }
+
+        const totalPages = allEmbeddedPages.length;
+        const totalSheets = Math.ceil(totalPages / perSheet);
+
+        for (let sheetIdx = 0; sheetIdx < totalSheets; sheetIdx++) {
+          const outPage = outPdf.addPage([outW, outH]);
+
+          // シート内の各グリッドセル（row: 0が上端, col: 0が左端）を走査
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              const gridSlotIdx = r * cols + c;
+              const orderOffset = mapping[gridSlotIdx];
+              const srcPageIdx = sheetIdx * perSheet + orderOffset;
+
+              // スロットの左下座標（PDF座標系は左下が原点(0,0)）
+              const slotX = marginPt + c * (slotW + marginPt);
+              const slotY = outH - marginPt - (r + 1) * slotH - r * marginPt;
+
+              // 切り取り補助線（枠線）の描画
+              if (state.drawBorder) {
+                outPage.drawRectangle({
+                  x: slotX,
+                  y: slotY,
+                  width: slotW,
+                  height: slotH,
+                  borderColor: rgb(0.7, 0.72, 0.76),
+                  borderWidth: 0.6,
+                  borderDashArray: [3, 3]
+                });
+              }
+
+              if (srcPageIdx >= totalPages) continue;
+
+              const { embeddedPage, origRot } = allEmbeddedPages[srcPageIdx];
+              // 合計回転角度（時計回り degrees）
+              const totalRot = (origRot + state.rotate) % 360;
+              const isSwapped = (totalRot === 90 || totalRot === 270);
+
+              const rawW = embeddedPage.width;
+              const rawH = embeddedPage.height;
+              const effW = isSwapped ? rawH : rawW;
+              const effH = isSwapped ? rawW : rawH;
+
+              // スケール計算：exactモードで同一サイズページなら scale = 1.0 (100%等倍ピッタリ)
+              const scale = Math.min(slotW / effW, slotH / effH);
+              const drawW = rawW * scale;
+              const drawH = rawH * scale;
+              const finalEffW = effW * scale;
+              const finalEffH = effH * scale;
+
+              // スロット中央配置用オフセット
+              const offsetX = (slotW - finalEffW) / 2;
+              const offsetY = (slotH - finalEffH) / 2;
+
+              // 回転角に応じた描画基準座標(x, y)の補正
+              // pdf-libのdrawPageは指定した(x,y)をページの左下原点として反時計回り(degreesはCCW)に回転する
+              // ユーザーUIの「時計回り(CW)」に合わせるため、pdf-libへは (-totalRot) を渡す
+              const ccwAngle = (360 - totalRot) % 360;
+              let drawX = slotX + offsetX;
+              let drawY = slotY + offsetY;
+
+              if (ccwAngle === 90) {
+                // 反時計回り90度（= 時計回り270度）
+                drawX = slotX + offsetX + finalEffW;
+                drawY = slotY + offsetY;
+              } else if (ccwAngle === 180) {
+                // 180度反転
+                drawX = slotX + offsetX + finalEffW;
+                drawY = slotY + offsetY + finalEffH;
+              } else if (ccwAngle === 270) {
+                // 反時計回り270度（= 時計回り90度）
+                drawX = slotX + offsetX;
+                drawY = slotY + offsetY + finalEffH;
+              }
+
+              outPage.drawPage(embeddedPage, {
+                x: drawX,
+                y: drawY,
+                width: drawW,
+                height: drawH,
+                rotate: degrees(ccwAngle)
+              });
+            }
+          }
+        }
+
+        const pdfBytes = await outPdf.save();
+        if (state.outputBlobUrl) {
+          URL.revokeObjectURL(state.outputBlobUrl);
+        }
+        const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+        state.outputBlobUrl = URL.createObjectURL(blob);
+
+        // ファイル名生成
+        const baseName = state.files[0].name.replace(/\.pdf$/i, '');
+        const outFileName = `${baseName}_${cols}x${rows}nup.pdf`;
+
+        el.downloadLink.href = state.outputBlobUrl;
+        el.downloadLink.download = outFileName;
+        el.resultSizeBadge.textContent = formatBytes(pdfBytes.byteLength);
+        el.pdfPreviewFrame.src = state.outputBlobUrl;
+        el.resultSection.classList.remove('hidden');
+
+        // 結果カードへスムーズスクロール
+        el.resultSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        showToast('面付けPDFの生成が完了しました！', 'success');
+
+      } catch (err) {
+        console.error(err);
+        showToast('PDFの生成中にエラーが発生しました。', 'error');
+      } finally {
+        el.generateBtn.disabled = false;
+        el.generateIcon.classList.remove('hidden');
+        el.loadingSpinner.classList.add('hidden');
+        const totalPages = state.files.reduce((sum, f) => sum + f.pageCount, 0);
+        el.generateBtnText.textContent = `面付けPDFを生成する（全${totalPages}ページ）`;
+      }
+    }
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+      return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    /**
+     * グリッド値更新ヘルパー
+     */
+    function setGrid(cols, rows) {
+      state.cols = Math.min(8, Math.max(1, parseInt(cols, 10) || 1));
+      state.rows = Math.min(8, Math.max(1, parseInt(rows, 10) || 1));
+      el.colsInput.value = state.cols;
+      el.rowsInput.value = state.rows;
+
+      // プリセットボタンのハイライト同期
+      el.presetBtns.forEach(btn => {
+        const bCols = parseInt(btn.dataset.cols, 10);
+        const bRows = parseInt(btn.dataset.rows, 10);
+        if (bCols === state.cols && bRows === state.rows) {
+          btn.classList.add('active-preset');
+        } else {
+          btn.classList.remove('active-preset');
+        }
+      });
+
+      updatePreview();
+    }
+
+    // ==================== イベントリスナー登録 ====================
+
+    // ドロップゾーン＆ファイル選択
+    el.dropZone.addEventListener('click', () => el.fileInput.click());
+    el.fileInput.addEventListener('change', (e) => {
+      if (e.target.files.length > 0) {
+        handleFiles(e.target.files);
+        e.target.value = '';
+      }
+    });
+
+    el.dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      el.dropZone.classList.add('border-brand-600', 'bg-brand-50/70');
+    });
+    el.dropZone.addEventListener('dragleave', () => {
+      el.dropZone.classList.remove('border-brand-600', 'bg-brand-50/70');
+    });
+    el.dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      el.dropZone.classList.remove('border-brand-600', 'bg-brand-50/70');
+      if (e.dataTransfer.files.length > 0) {
+        handleFiles(e.dataTransfer.files);
+      }
+    });
+
+    // ファイルリスト操作（順序入替・削除・全クリア）
+    el.fileList.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+      const idx = parseInt(btn.dataset.idx, 10);
+
+      if (action === 'up' && idx > 0) {
+        [state.files[idx - 1], state.files[idx]] = [state.files[idx], state.files[idx - 1]];
+      } else if (action === 'down' && idx < state.files.length - 1) {
+        [state.files[idx + 1], state.files[idx]] = [state.files[idx], state.files[idx + 1]];
+      } else if (action === 'remove') {
+        state.files.splice(idx, 1);
+      }
+      renderFileList();
+      updatePreview();
+    });
+
+    el.clearFilesBtn.addEventListener('click', () => {
+      state.files = [];
+      renderFileList();
+      updatePreview();
+      el.resultSection.classList.add('hidden');
+    });
+
+    // プリセットボタン
+    el.presetBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        setGrid(btn.dataset.cols, btn.dataset.rows);
+      });
+    });
+
+    // カスタム列・行入力＆ステッパーボタン
+    el.colsInput.addEventListener('change', () => setGrid(el.colsInput.value, state.rows));
+    el.rowsInput.addEventListener('change', () => setGrid(state.cols, el.rowsInput.value));
+    el.colsDec.addEventListener('click', () => setGrid(state.cols - 1, state.rows));
+    el.colsInc.addEventListener('click', () => setGrid(state.cols + 1, state.rows));
+    el.rowsDec.addEventListener('click', () => setGrid(state.cols, state.rows - 1));
+    el.rowsInc.addEventListener('click', () => setGrid(state.cols, state.rows + 1));
+
+    // 用紙サイズモード切替（ピッタリ vs 定型縮小）
+    el.sizeModeRadios.forEach(radio => {
+      radio.addEventListener('change', (e) => {
+        state.sizeMode = e.target.value;
+        if (state.sizeMode === 'exact') {
+          el.modeExactCard.classList.add('bg-brand-50/40', 'border-brand-600');
+          el.modeExactCard.classList.remove('bg-white', 'border-slate-200');
+          el.modeFitCard.classList.remove('bg-brand-50/40', 'border-brand-600');
+          el.modeFitCard.classList.add('bg-white', 'border-slate-200');
+          el.fitOptionsPanel.classList.add('hidden');
+        } else {
+          el.modeFitCard.classList.add('bg-brand-50/40', 'border-brand-600');
+          el.modeFitCard.classList.remove('bg-white', 'border-slate-200');
+          el.modeExactCard.classList.remove('bg-brand-50/40', 'border-brand-600');
+          el.modeExactCard.classList.add('bg-white', 'border-slate-200');
+          el.fitOptionsPanel.classList.remove('hidden');
+        }
+        updatePreview();
+      });
+    });
+
+    // その他オプション変更
+    el.paperSizeSelect.addEventListener('change', (e) => { state.paperSize = e.target.value; updatePreview(); });
+    el.paperOrientSelect.addEventListener('change', (e) => { state.paperOrient = e.target.value; updatePreview(); });
+    el.orderSelect.addEventListener('change', (e) => { state.order = e.target.value; updatePreview(); });
+    el.rotateSelect.addEventListener('change', (e) => { state.rotate = parseInt(e.target.value, 10); updatePreview(); });
+    el.marginInput.addEventListener('input', (e) => {
+      state.marginMm = Math.max(0, parseFloat(e.target.value) || 0);
+      updatePreview();
+    });
+    el.borderCheckbox.addEventListener('change', (e) => { state.drawBorder = e.target.checked; });
+
+    // 生成ボタン＆別タブ開くボタン
+    el.generateBtn.addEventListener('click', generateNupPdf);
+    el.openTabBtn.addEventListener('click', () => {
+      if (state.outputBlobUrl) {
+        window.open(state.outputBlobUrl, '_blank');
+      }
+    });
+
+    // 初期プレビュー描画
+    updatePreview();
+  </script>
+</body>
+</html>
