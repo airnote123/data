@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -105,18 +106,6 @@ main {
   border: 3px solid #60a5fa;
   border-radius: 12px;
   pointer-events: none;
-  box-shadow: 0 0 0 1000px rgba(0,0,0,.15);
-}
-
-.scan-frame::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 50%;
-  height: 2px;
-  background: #60a5fa;
-  box-shadow: 0 0 8px #60a5fa;
 }
 
 .actions {
@@ -178,6 +167,21 @@ input {
   font-size: 15px;
   background: white;
   color: var(--text);
+}
+
+.file-input {
+  display: none;
+}
+
+.file-button {
+  display: inline-block;
+  background: #e8edf5;
+  color: #263449;
+  border-radius: 9px;
+  padding: 12px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .result {
@@ -288,6 +292,27 @@ input {
   </section>
 
   <section class="panel">
+    <h2>画像からQRコードを読み取る</h2>
+
+    <label for="qrImage">QRコード画像</label>
+
+    <input
+      class="file-input"
+      type="file"
+      id="qrImage"
+      accept="image/*"
+    >
+
+    <label class="file-button" for="qrImage">
+      <span>画像ファイルを選択</span>
+    </label>
+
+    <div class="status" id="imageStatus">
+      写真・スクリーンショットなどの画像を選択できます。
+    </div>
+  </section>
+
+  <section class="panel">
     <h2>QRコード手入力</h2>
 
     <label for="qrInput">QRコードの文字列</label>
@@ -357,7 +382,7 @@ input {
 ========================================= */
 
 const PDF_BASE_URL =
-  "http://airnote123.github.io/data/pdf/skh/";
+  "https://airnote123.github.io/data/pdf/skh/";
 
 const SCAN_INTERVAL = 150;
 
@@ -553,7 +578,105 @@ document.getElementById("openPdf").addEventListener(
 
 
 /* =========================================
-   7. カメラ読み取り
+   7. 画像ファイルからQRコードを読み取る
+========================================= */
+
+document.getElementById("qrImage").addEventListener(
+  "change",
+  event => {
+    const file = event.target.files[0];
+
+    if (!file) return;
+
+    const imageStatus = document.getElementById("imageStatus");
+
+    if (!file.type.startsWith("image/")) {
+      imageStatus.textContent =
+        "画像ファイルを選択してください。";
+      event.target.value = "";
+      return;
+    }
+
+    if (typeof jsQR !== "function") {
+      imageStatus.textContent =
+        "QR解析ライブラリを読み込めませんでした。";
+      event.target.value = "";
+      return;
+    }
+
+    imageStatus.textContent = "画像を解析しています...";
+
+    const image = new Image();
+    const objectURL = URL.createObjectURL(file);
+
+    image.onload = () => {
+      try {
+        const imageCanvas = document.createElement("canvas");
+        const imageContext = imageCanvas.getContext("2d", {
+          willReadFrequently: true
+        });
+
+        imageCanvas.width = image.naturalWidth;
+        imageCanvas.height = image.naturalHeight;
+
+        imageContext.drawImage(
+          image,
+          0,
+          0,
+          imageCanvas.width,
+          imageCanvas.height
+        );
+
+        const imageData = imageContext.getImageData(
+          0,
+          0,
+          imageCanvas.width,
+          imageCanvas.height
+        );
+
+        const code = jsQR(
+          imageData.data,
+          imageData.width,
+          imageData.height,
+          {
+            inversionAttempts: "attemptBoth"
+          }
+        );
+
+        if (code && code.data) {
+          imageStatus.textContent =
+            "QRコードを読み取りました。";
+
+          processQR(code.data);
+        } else {
+          imageStatus.textContent =
+            "QRコードを検出できませんでした。画像を確認してください。";
+        }
+
+      } catch (error) {
+        imageStatus.textContent =
+          "画像の読み取り中にエラーが発生しました。";
+      } finally {
+        URL.revokeObjectURL(objectURL);
+        event.target.value = "";
+      }
+    };
+
+    image.onerror = () => {
+      imageStatus.textContent =
+        "画像を開けませんでした。別の画像を選択してください。";
+
+      URL.revokeObjectURL(objectURL);
+      event.target.value = "";
+    };
+
+    image.src = objectURL;
+  }
+);
+
+
+/* =========================================
+   8. カメラ読み取り
 ========================================= */
 
 const video = document.getElementById("video");
