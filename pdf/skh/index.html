@@ -1,0 +1,674 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#17243a">
+<title>資料管理システム</title>
+
+<style>
+:root {
+  --background: #f3f5f8;
+  --surface: #ffffff;
+  --text: #202938;
+  --muted: #718096;
+  --border: #dce2eb;
+  --primary: #2858bd;
+  --primary-light: #eaf0ff;
+  --success: #16834a;
+  --warning: #a66b08;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font-family:
+    -apple-system,
+    BlinkMacSystemFont,
+    "Noto Sans JP",
+    "Yu Gothic",
+    sans-serif;
+}
+
+header {
+  background: #17243a;
+  color: white;
+  padding: 23px 20px;
+}
+
+.header-inner {
+  max-width: 850px;
+  margin: auto;
+}
+
+header h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 750;
+}
+
+header p {
+  margin: 7px 0 0;
+  color: #c4cede;
+  font-size: 13px;
+}
+
+main {
+  width: min(850px, 100%);
+  margin: auto;
+  padding: 20px;
+}
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 19px;
+  margin-bottom: 16px;
+}
+
+h2 {
+  margin: 0 0 15px;
+  font-size: 17px;
+}
+
+.description {
+  margin: -7px 0 15px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+label {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 7px;
+}
+
+input {
+  width: 100%;
+  min-height: 47px;
+  padding: 12px;
+  border: 1px solid #cbd4e1;
+  border-radius: 9px;
+  background: white;
+  color: var(--text);
+  font-size: 16px;
+  outline: none;
+}
+
+input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px #2858bd18;
+}
+
+button {
+  min-height: 43px;
+  padding: 10px 17px;
+  border: 0;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.primary {
+  background: var(--primary);
+  color: white;
+}
+
+.secondary {
+  background: #e9edf4;
+  color: #344258;
+}
+
+button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 12px;
+}
+
+.result {
+  display: none;
+  margin-top: 18px;
+  padding: 17px;
+  background: #f8faff;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+}
+
+.result.visible {
+  display: block;
+}
+
+.result-title {
+  margin: 0 0 14px;
+  font-size: 19px;
+}
+
+.info-grid {
+  display: grid;
+  grid-template-columns: 115px 1fr;
+  gap: 11px 12px;
+  font-size: 14px;
+}
+
+.info-label {
+  color: var(--muted);
+}
+
+.info-value {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.status {
+  display: inline-block;
+  padding: 6px 11px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.status-normal {
+  background: #e3f5e9;
+  color: var(--success);
+}
+
+.status-password {
+  background: #fff0d8;
+  color: var(--warning);
+}
+
+.pdf-button {
+  width: 100%;
+  margin-top: 17px;
+  min-height: 49px;
+  font-size: 15px;
+}
+
+.message {
+  margin-top: 12px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+.message.error {
+  color: #c03939;
+}
+
+footer {
+  padding: 10px 20px 30px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+@media (max-width: 520px) {
+  main {
+    padding: 13px;
+  }
+
+  .panel {
+    padding: 16px;
+  }
+
+  .info-grid {
+    grid-template-columns: 95px 1fr;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="header-inner">
+    <h1>資料管理システム</h1>
+    <p>QRコードによる資料識別・検索・PDF閲覧</p>
+  </div>
+</header>
+
+<main>
+
+  <!-- QRコード検索 -->
+  <section class="panel">
+    <h2>資料検索</h2>
+    <p class="description">
+      QRコードの文字列を入力して資料を検索します。
+    </p>
+
+    <label for="qrInput">QRコードの文字列</label>
+
+    <input
+      id="qrInput"
+      type="text"
+      placeholder="例：2660301SKH1-1 2"
+      autocomplete="off"
+      spellcheck="false"
+    >
+
+    <div class="actions">
+      <button class="primary" id="searchButton">
+        資料を検索
+      </button>
+
+      <button class="secondary" id="clearButton">
+        クリア
+      </button>
+    </div>
+
+    <div id="message" class="message" aria-live="polite"></div>
+
+    <!-- 検索結果 -->
+    <div id="result" class="result">
+
+      <h3 id="resultName" class="result-title"></h3>
+
+      <div class="info-grid">
+        <div class="info-label">資料ID</div>
+        <div id="resultId" class="info-value"></div>
+
+        <div class="info-label">用紙サイズ</div>
+        <div id="resultSize" class="info-value"></div>
+
+        <div class="info-label">用紙種類</div>
+        <div id="resultPaper" class="info-value"></div>
+
+        <div class="info-label">印刷方式</div>
+        <div id="resultPrint" class="info-value"></div>
+
+        <div class="info-label">印刷面</div>
+        <div id="resultSides" class="info-value"></div>
+
+        <div class="info-label">備考</div>
+        <div id="resultMemo" class="info-value"></div>
+      </div>
+
+      <div style="margin-top:17px">
+        <span id="passwordStatus" class="status"></span>
+      </div>
+
+      <button
+        id="openPdfButton"
+        class="primary pdf-button"
+      >
+        PDFを開く
+      </button>
+
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>印刷仕様</h2>
+    <div class="info-grid">
+      <div class="info-label">基本用紙</div>
+      <div class="info-value">普通紙・B4中心</div>
+
+      <div class="info-label">カラーコピー用紙</div>
+      <div class="info-value">B4・白黒のみ</div>
+
+      <div class="info-label">B5</div>
+      <div class="info-value">必要な場合に使用</div>
+
+      <div class="info-label">A4</div>
+      <div class="info-value">個人印刷などを除き採用を控える</div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  資料管理システム
+</footer>
+
+<script>
+
+/* ==================================================
+   ① 基本設定
+   ================================================== */
+
+// PDFの公開先
+const PDF_BASE_URL =
+  "http://airnote123.github.io/pdf/skh/";
+
+// ファイルの拡張子
+const PDF_EXTENSION = ".pdf";
+
+
+/* ==================================================
+   ② 資料データ
+   ★ 資料を追加・変更するときはここを編集
+   ================================================== */
+
+const DOCUMENTS = [
+
+  {
+    id: "2660201SKH2-1",
+    name: "部品情報",
+    size: "B4",
+    paper: "普通紙",
+    print: "白黒",
+    sides: "両面",
+    memo: ""
+  },
+
+  {
+    id: "2660201SKH2-2",
+    name: "部品情報",
+    size: "B5",
+    paper: "普通紙",
+    print: "白黒",
+    sides: "片面",
+    memo: "2-1を採用する方向"
+  },
+
+  {
+    id: "2660202SKH2-1",
+    name: "設定",
+    size: "B4",
+    paper: "普通紙",
+    print: "白黒",
+    sides: "片面",
+    memo: "1枚、どちらも採用しない方向"
+  },
+
+  {
+    id: "2660202SKH2-2",
+    name: "設定",
+    size: "A4",
+    paper: "普通紙",
+    print: "白黒",
+    sides: "片面",
+    memo: "1枚、どちらも採用しない方向"
+  },
+
+  {
+    id: "2660203SKH1-1",
+    name: "log.txt",
+    size: "B4",
+    paper: "カラーコピー用紙(ブルー)",
+    print: "白黒",
+    sides: "両面",
+    memo: "採用する方向"
+  },
+
+  {
+    id: "2660301SKH1-1",
+    name: "スライド",
+    size: "B4",
+    paper: "普通紙",
+    print: "白黒",
+    sides: "両面並べ",
+    memo: ""
+  },
+
+  {
+    id: "2660401SKH1-1",
+    name: "記録紙",
+    size: "A4",
+    paper: "普通紙",
+    print: "白黒",
+    sides: "片面",
+    memo: "改訂版を採用"
+  },
+
+  {
+    id: "2660402SKH1-1",
+    name: "記録紙",
+    size: "A4",
+    paper: "普通紙",
+    print: "白黒",
+    sides: "片面",
+    memo: "採用"
+  },
+
+  {
+    id: "2660207SKH2-2",
+    name: "プログラム構成図",
+    size: "B5",
+    paper: "普通紙",
+    print: "白黒",
+    sides: "資料による",
+    memo: ""
+  },
+
+  {
+    id: "2660208SKH1-1",
+    name: "用語解説",
+    size: "B5",
+    paper: "普通紙",
+    print: "白黒",
+    sides: "資料による",
+    memo: ""
+  },
+
+  {
+    id: "2660302SKH2-1",
+    name: "スライド",
+    size: "B4",
+    paper: "普通紙",
+    print: "白黒",
+    sides: "資料による",
+    memo: ""
+  },
+
+  {
+    id: "2660302SKH2-2",
+    name: "スライド",
+    size: "B5",
+    paper: "普通紙",
+    print: "白黒",
+    sides: "資料による",
+    memo: ""
+  },
+
+  {
+    id: "2660401SKH1-1",
+    name: "記録紙",
+    size: "B5",
+    paper: "普通紙",
+    print: "白黒",
+    sides: "資料による",
+    memo: ""
+  }
+
+];
+
+
+/* ==================================================
+   ③ QRコード処理
+   ================================================== */
+
+// 末尾の「半角スペース＋2」だけを削除
+function getManagementId(qrText) {
+  return qrText.replace(/ 2$/, "");
+}
+
+// パスワードが必要か判定
+function requiresPassword(qrText) {
+  return / 2$/.test(qrText);
+}
+
+
+/* ==================================================
+   ④ HTML表示処理
+   ================================================== */
+
+const elements = {
+  input: document.getElementById("qrInput"),
+  message: document.getElementById("message"),
+  result: document.getElementById("result"),
+
+  name: document.getElementById("resultName"),
+  id: document.getElementById("resultId"),
+  size: document.getElementById("resultSize"),
+  paper: document.getElementById("resultPaper"),
+  print: document.getElementById("resultPrint"),
+  sides: document.getElementById("resultSides"),
+  memo: document.getElementById("resultMemo"),
+
+  password: document.getElementById("passwordStatus"),
+  open: document.getElementById("openPdfButton")
+};
+
+let currentQRText = "";
+let currentDocument = null;
+
+
+// 検索結果を表示
+function showDocument(doc, qrText) {
+
+  currentQRText = qrText;
+  currentDocument = doc;
+
+  elements.name.textContent = doc.name;
+  elements.id.textContent = doc.id;
+  elements.size.textContent = doc.size;
+  elements.paper.textContent = doc.paper;
+  elements.print.textContent = doc.print;
+  elements.sides.textContent = doc.sides;
+  elements.memo.textContent = doc.memo || "なし";
+
+  const passwordNeeded = requiresPassword(qrText);
+
+  if (passwordNeeded) {
+    elements.password.textContent =
+      "PDFパスワードあり";
+
+    elements.password.className =
+      "status status-password";
+  } else {
+    elements.password.textContent =
+      "PDFパスワードなし";
+
+    elements.password.className =
+      "status status-normal";
+  }
+
+  elements.result.classList.add("visible");
+}
+
+
+// 検索
+function searchDocument() {
+
+  const qrText = elements.input.value;
+
+  elements.message.textContent = "";
+  elements.message.className = "message";
+  elements.result.classList.remove("visible");
+
+  currentQRText = "";
+  currentDocument = null;
+
+  if (qrText.length === 0) {
+    elements.message.textContent =
+      "QRコードの文字列を入力してください。";
+
+    elements.message.classList.add("error");
+    return;
+  }
+
+  // 管理用IDを生成
+  const managementId = getManagementId(qrText);
+
+  // 資料データから検索
+  const doc = DOCUMENTS.find(
+    item => item.id === managementId
+  );
+
+  if (!doc) {
+    elements.message.textContent =
+      "該当する資料が登録されていません。\n" +
+      "検索ID：" + managementId;
+
+    elements.message.classList.add("error");
+    return;
+  }
+
+  showDocument(doc, qrText);
+}
+
+
+/* ==================================================
+   ⑤ PDF閲覧処理
+   ================================================== */
+
+function openPDF() {
+
+  if (!currentDocument || !currentQRText) {
+    return;
+  }
+
+  /*
+   * 重要：
+   * PDFのURLには管理用IDを使わない。
+   *
+   * QRコードの元の文字列をそのまま使用する。
+   *
+   * 例：
+   * 2660301SKH1-1
+   *  → 2660301SKH1-1.pdf
+   *
+   * 2660301SKH1-1 2
+   *  → 2660301SKH1-1%202.pdf
+   *
+   * 半角スペースはURL上で%20として表現される。
+   */
+
+  const pdfUrl =
+    PDF_BASE_URL +
+    encodeURIComponent(currentQRText) +
+    PDF_EXTENSION;
+
+  window.open(pdfUrl, "_blank");
+}
+
+
+/* ==================================================
+   ⑥ ボタン・キー操作
+   ================================================== */
+
+document
+  .getElementById("searchButton")
+  .addEventListener("click", searchDocument);
+
+document
+  .getElementById("clearButton")
+  .addEventListener("click", () => {
+
+    elements.input.value = "";
+    elements.message.textContent = "";
+    elements.result.classList.remove("visible");
+
+    currentQRText = "";
+    currentDocument = null;
+  });
+
+elements.input.addEventListener("keydown", event => {
+  if (event.key === "Enter") {
+    searchDocument();
+  }
+});
+
+elements.open.addEventListener("click", openPDF);
+
+</script>
+
+</body>
+</html>
